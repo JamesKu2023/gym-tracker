@@ -1,0 +1,217 @@
+import type { Exercise, ExerciseMode, ExportPayload, MuscleGroup, Workout, WorkoutSet } from '../types'
+
+const MUSCLE_GROUPS = new Set<MuscleGroup>(['胸', '背', '肩', '腿', '其他'])
+const MODES = new Set<ExerciseMode>(['barbell', 'dumbbell_single', 'machine', 'bodyweight'])
+
+export class ImportError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ImportError'
+  }
+}
+
+function asNumber(value: unknown, fallback = 0): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function asString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+function parseSet(raw: unknown): WorkoutSet {
+  const item = (raw ?? {}) as Record<string, unknown>
+  const rirRaw = item.rir
+  return {
+    weightKg: asNumber(item.weightKg, 0),
+    reps: asNumber(item.reps, 0),
+    rir: rirRaw === null || rirRaw === undefined || rirRaw === '' ? null : asNumber(rirRaw, 0),
+    completed: Boolean(item.completed),
+  }
+}
+
+function parseExercise(raw: unknown, index: number): Exercise {
+  const item = (raw ?? {}) as Record<string, unknown>
+  const mode = asString(item.mode, 'barbell') as ExerciseMode
+  if (!MODES.has(mode)) {
+    throw new ImportError(`第 ${index + 1} 个动作的 mode 无效`)
+  }
+  const sets = Array.isArray(item.sets) ? item.sets.map(parseSet) : []
+  return {
+    id: asString(item.id, `ex-${index + 1}`),
+    name: asString(item.name).trim(),
+    equipment: asString(item.equipment),
+    mode,
+    sets,
+  }
+}
+
+function parseWorkout(raw: unknown, index: number): Workout {
+  const item = (raw ?? {}) as Record<string, unknown>
+  const id = asString(item.id).trim()
+  if (!id) throw new ImportError(`第 ${index + 1} 条训练缺少 id`)
+  const date = asString(item.date).trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new ImportError(`训练 ${id} 的日期格式应为 YYYY-MM-DD`)
+  }
+  const muscleGroup = asString(item.muscleGroup, '其他') as MuscleGroup
+  if (!MUSCLE_GROUPS.has(muscleGroup)) {
+    throw new ImportError(`训练 ${id} 的 muscleGroup 无效`)
+  }
+  const bodyWeightRaw = item.bodyWeightKg
+  const exercises = Array.isArray(item.exercises)
+    ? item.exercises.map((exercise, exerciseIndex) => parseExercise(exercise, exerciseIndex))
+    : []
+  if (exercises.some((exercise) => !exercise.name)) {
+    throw new ImportError(`训练 ${id} 存在未命名动作`)
+  }
+  return {
+    id,
+    date,
+    muscleGroup,
+    durationMinutes: asNumber(item.durationMinutes, 0),
+    cardioNote: asString(item.cardioNote),
+    bodyWeightKg:
+      bodyWeightRaw === null || bodyWeightRaw === undefined || bodyWeightRaw === ''
+        ? null
+        : asNumber(bodyWeightRaw, 0),
+    notes: asString(item.notes),
+    exercises,
+  }
+}
+
+export function parseImportJson(text: string): ExportPayload {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new ImportError('JSON 无法解析，请检查格式')
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new ImportError('JSON 根节点必须是对象')
+  }
+  const payload = parsed as Record<string, unknown>
+  if (payload.version !== 1) {
+    throw new ImportError('仅支持 version: 1 的导出文件')
+  }
+  if (!Array.isArray(payload.workouts)) {
+    throw new ImportError('缺少 workouts 数组')
+  }
+  return {
+    version: 1,
+    exportedAt: asString(payload.exportedAt, new Date().toISOString()),
+    workouts: payload.workouts.map((workout, index) => parseWorkout(workout, index)),
+  }
+}
+
+export function mergeWorkoutsById(
+  existing: Workout[],
+  incoming: Workout[],
+): { workouts: Workout[]; added: number; skipped: number } {
+  const map = new Map(existing.map((workout) => [workout.id, workout]))
+  let added = 0
+  let skipped = 0
+  for (const workout of incoming) {
+    if (map.has(workout.id)) {
+      skipped += 1
+      continue
+    }
+    map.set(workout.id, workout)
+    added += 1
+  }
+  const workouts = [...map.values()].sort((a, b) => {
+    const dateCmp = b.date.localeCompare(a.date)
+    return dateCmp !== 0 ? dateCmp : b.id.localeCompare(a.id)
+  })
+  return { workouts, added, skipped }
+}
+
+export function buildExportPayload(workouts: Workout[], exportedAt = new Date()): ExportPayload {
+  const offsetMinutes = -exportedAt.getTimezoneOffset()
+  const sign = offsetMinutes >= 0 ? '+' : '-'
+  const abs = Math.abs(offsetMinutes)
+  const hh = String(Math.floor(abs / 60)).padStart(2, '0')
+  const mm = String(abs % 60).padStart(2, '0')
+  const isoLocal = `${exportedAt.getFullYear()}-${String(exportedAt.getMonth() + 1).padStart(2, '0')}-${String(exportedAt.getDate()).padStart(2, '0')}T${String(exportedAt.getHours()).padStart(2, '0')}:${String(exportedAt.getMinutes()).padStart(2, '0')}:${String(exportedAt.getSeconds()).padStart(2, '0')}${sign}${hh}:${mm}`
+
+  return {
+    version: 1,
+    exportedAt: isoLocal,
+    workouts: workouts.map((workout) => ({
+      ...workout,
+      bodyWeightKg: workout.bodyWeightKg,
+      exercises: workout.exercises.map((exercise) => ({
+        ...exercise,
+        sets: exercise.sets.map((set) => ({ ...set })),
+      })),
+    })),
+  }
+}
+
+export function downloadTextFile(filename: string, content: string, mime: string): void {
+  const blob = new Blob([content], { type: mime })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
+export function workoutsToCsv(workouts: Workout[]): string {
+  const header = [
+    'workoutId',
+    'date',
+    'muscleGroup',
+    'durationMinutes',
+    'cardioNote',
+    'bodyWeightKg',
+    'notes',
+    'exerciseId',
+    'exerciseName',
+    'equipment',
+    'mode',
+    'setIndex',
+    'weightKg',
+    'reps',
+    'rir',
+    'completed',
+  ]
+  const rows = [header.join(',')]
+  const escape = (value: string | number | boolean | null) => {
+    const text = value === null || value === undefined ? '' : String(value)
+    if (/[",\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`
+    return text
+  }
+  for (const workout of workouts) {
+    for (const exercise of workout.exercises) {
+      exercise.sets.forEach((set, index) => {
+        rows.push(
+          [
+            workout.id,
+            workout.date,
+            workout.muscleGroup,
+            workout.durationMinutes,
+            workout.cardioNote,
+            workout.bodyWeightKg,
+            workout.notes,
+            exercise.id,
+            exercise.name,
+            exercise.equipment,
+            exercise.mode,
+            index + 1,
+            set.weightKg,
+            set.reps,
+            set.rir,
+            set.completed,
+          ]
+            .map(escape)
+            .join(','),
+        )
+      })
+    }
+  }
+  return `\uFEFF${rows.join('\n')}`
+}
