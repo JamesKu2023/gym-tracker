@@ -4,6 +4,7 @@ import { HomeView } from './components/HomeView'
 import { ImportModal } from './components/ImportModal'
 import { TrendsView } from './components/TrendsView'
 import { WorkoutView } from './components/WorkoutView'
+import { unlockRestAudio } from './lib/audio'
 import { exerciseKey, findPreviousExercise } from './lib/compare'
 import {
   buildExportPayload,
@@ -13,9 +14,11 @@ import {
   parseImportJson,
   workoutsToCsv,
 } from './lib/importExport'
-import { loadAppData, saveWorkouts } from './lib/storage'
+import { durationMinutesFromElapsed } from './lib/rest'
+import { ensureSessionClock, sessionElapsedMs, startSessionClock } from './lib/sessionClock'
+import { loadAppData, saveAppData } from './lib/storage'
 import { createWorkoutFromTemplate } from './lib/templates'
-import type { MuscleGroup, Workout } from './types'
+import type { MuscleGroup, RestTimerState, SessionClock, Workout } from './types'
 
 type Tab = 'home' | 'trends' | 'history'
 
@@ -23,12 +26,12 @@ function sortWorkouts(workouts: Workout[]): Workout[] {
   return [...workouts].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
 }
 
-function finalizeWorkout(workout: Workout, startedAt: number | null): Workout {
+function finalizeWorkout(workout: Workout, elapsedMs: number | null): Workout {
   const durationMinutes =
     workout.durationMinutes > 0
       ? workout.durationMinutes
-      : startedAt
-        ? Math.max(1, Math.round((Date.now() - startedAt) / 60000))
+      : elapsedMs != null
+        ? durationMinutesFromElapsed(elapsedMs)
         : 0
 
   return {
@@ -51,12 +54,27 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [importOpen, setImportOpen] = useState(false)
   const [toast, setToast] = useState('')
-  const [startedAt, setStartedAt] = useState<number | null>(initial.draft ? Date.now() : null)
-  const [restEnabled, setRestEnabled] = useState(true)
+  const [sessionClock, setSessionClock] = useState<SessionClock | null>(() => {
+    if (!initial.draft) return null
+    return ensureSessionClock(initial.sessionClock, initial.draft.id)
+  })
+  const [restTimer, setRestTimer] = useState<RestTimerState | null>(() => {
+    if (!initial.draft || !initial.restTimer) return null
+    return initial.restTimer.workoutId === initial.draft.id ? initial.restTimer : null
+  })
+  const [restEnabled, setRestEnabled] = useState(initial.restEnabled !== false)
+  const [restMuted, setRestMuted] = useState(Boolean(initial.restMuted))
 
   useEffect(() => {
-    saveWorkouts(workouts, draft)
-  }, [workouts, draft])
+    saveAppData({
+      workouts,
+      draft,
+      sessionClock: draft ? sessionClock : null,
+      restTimer: draft ? restTimer : null,
+      restMuted,
+      restEnabled,
+    })
+  }, [workouts, draft, sessionClock, restTimer, restMuted, restEnabled])
 
   useEffect(() => {
     if (!toast) return
@@ -68,6 +86,7 @@ export default function App() {
 
   const startWorkout = (group: Exclude<MuscleGroup, '其他'>) => {
     if (draft && !window.confirm('已有进行中的训练，开始新训练会覆盖当前草稿。继续？')) return
+    unlockRestAudio()
     const latest = new Map<string, (typeof workouts)[number]['exercises'][number]>()
     const probe = createWorkoutFromTemplate(group, new Map(), exerciseKey)
     for (const exercise of probe.exercises) {
@@ -76,12 +95,13 @@ export default function App() {
     }
     const workout = createWorkoutFromTemplate(group, latest, exerciseKey)
     setDraft(workout)
-    setStartedAt(Date.now())
+    setSessionClock(startSessionClock(workout.id))
+    setRestTimer(null)
     setEditing(null)
   }
 
-  const persistFinished = (workout: Workout, started: number | null) => {
-    const finished = finalizeWorkout(workout, started)
+  const persistFinished = (workout: Workout, elapsedMs: number | null) => {
+    const finished = finalizeWorkout(workout, elapsedMs)
     if (finished.exercises.length === 0) {
       showToast('请至少完成一组再保存')
       return false
@@ -105,16 +125,26 @@ export default function App() {
   const activeWorkout = editing ?? draft
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${activeWorkout ? 'app-shell-workout' : ''}`}>
       {activeWorkout ? (
         <WorkoutView
           workout={activeWorkout}
           history={workouts}
           restEnabled={restEnabled}
+          restMuted={restMuted}
+          sessionClock={editing ? null : sessionClock}
+          restTimer={editing ? null : restTimer}
           editing={Boolean(editing)}
           onChange={(next) => {
             if (editing) setEditing(next)
             else setDraft(next)
+          }}
+          onSessionClockChange={setSessionClock}
+          onRestTimerChange={setRestTimer}
+          onRestMutedChange={setRestMuted}
+          onEnsureSessionClock={() => {
+            if (!draft) return
+            setSessionClock((current) => ensureSessionClock(current, draft.id))
           }}
           onFinish={() => {
             if (editing) {
@@ -125,9 +155,10 @@ export default function App() {
               }
               return
             }
-            if (draft && persistFinished(draft, startedAt)) {
+            if (draft && persistFinished(draft, sessionClock ? sessionElapsedMs(sessionClock) : 0)) {
               setDraft(null)
-              setStartedAt(null)
+              setSessionClock(null)
+              setRestTimer(null)
               setTab('history')
               showToast('训练已保存')
             }
@@ -139,7 +170,8 @@ export default function App() {
             }
             if (window.confirm('放弃当前未完成的训练？')) {
               setDraft(null)
-              setStartedAt(null)
+              setSessionClock(null)
+              setRestTimer(null)
             }
           }}
         />
@@ -182,7 +214,7 @@ export default function App() {
           {tab === 'home' ? (
             <div className="px-4 pt-3">
               <label className="card flex items-center justify-between p-4 text-sm">
-                <span>完成一组后启动 90 秒休息计时</span>
+                <span>完成一组后按动作启动组间休息计时</span>
                 <input
                   type="checkbox"
                   checked={restEnabled}

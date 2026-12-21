@@ -37,12 +37,18 @@ function parseExercise(raw: unknown, index: number): Exercise {
     throw new ImportError(`第 ${index + 1} 个动作的 mode 无效`)
   }
   const sets = Array.isArray(item.sets) ? item.sets.map(parseSet) : []
+  const restRaw = item.restSeconds
+  const restSeconds =
+    restRaw === null || restRaw === undefined || restRaw === ''
+      ? undefined
+      : asNumber(restRaw, 0)
   return {
     id: asString(item.id, `ex-${index + 1}`),
     name: asString(item.name).trim(),
     equipment: asString(item.equipment),
     mode,
     sets,
+    ...(typeof restSeconds === 'number' && restSeconds > 0 ? { restSeconds: Math.round(restSeconds) } : {}),
   }
 }
 

@@ -1,8 +1,24 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { Exercise, ExerciseMode, MuscleGroup, Workout, WorkoutSet } from '../types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type {
+  Exercise,
+  ExerciseMode,
+  MuscleGroup,
+  RestTimerState,
+  SessionClock,
+  Workout,
+  WorkoutSet,
+} from '../types'
 import { MODE_LABELS, MUSCLE_GROUPS } from '../types'
+import { unlockRestAudio, playRestChime, vibrateRestDone } from '../lib/audio'
 import { exerciseProgress, findPreviousExercise, sessionProgress } from '../lib/compare'
 import { uid } from '../lib/ids'
+import {
+  REST_PRESETS,
+  adjustRestEndsAt,
+  recommendRest,
+  remainingSeconds,
+  resolveRestSeconds,
+} from '../lib/rest'
 import { emptySet } from '../lib/templates'
 import {
   exerciseCompletedReps,
@@ -15,14 +31,22 @@ import {
   workoutVolume,
 } from '../lib/volume'
 import { Badge } from './Badge'
+import { SessionRestBar } from './SessionRestBar'
 
 interface WorkoutViewProps {
   workout: Workout
   history: Workout[]
   restEnabled: boolean
+  restMuted: boolean
+  sessionClock: SessionClock | null
+  restTimer: RestTimerState | null
   onChange: (workout: Workout) => void
   onFinish: () => void
   onCancel: () => void
+  onSessionClockChange: (clock: SessionClock | null) => void
+  onRestTimerChange: (timer: RestTimerState | null) => void
+  onRestMutedChange: (muted: boolean) => void
+  onEnsureSessionClock: () => void
   editing?: boolean
 }
 
@@ -36,25 +60,76 @@ function cloneWorkout(workout: Workout): Workout {
   }
 }
 
+function useNow(intervalMs = 250): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    const timer = window.setInterval(tick, intervalMs)
+    const onVisible = () => tick()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    window.addEventListener('pageshow', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+      window.removeEventListener('pageshow', onVisible)
+    }
+  }, [intervalMs])
+  return now
+}
+
+function copySetValues(source: WorkoutSet | undefined): WorkoutSet {
+  if (!source) return emptySet()
+  return {
+    weightKg: source.weightKg,
+    reps: source.reps,
+    rir: source.rir,
+    completed: false,
+  }
+}
+
+function sourceSetForNew(sets: WorkoutSet[]): WorkoutSet | undefined {
+  for (let index = sets.length - 1; index >= 0; index -= 1) {
+    const set = sets[index]
+    if (set && (set.completed || set.weightKg > 0 || set.reps > 0)) return set
+  }
+  return sets[sets.length - 1]
+}
+
 export function WorkoutView({
   workout,
   history,
   restEnabled,
+  restMuted,
+  sessionClock,
+  restTimer,
   onChange,
   onFinish,
   onCancel,
+  onSessionClockChange,
+  onRestTimerChange,
+  onRestMutedChange,
+  onEnsureSessionClock,
   editing = false,
 }: WorkoutViewProps) {
-  const [restLeft, setRestLeft] = useState(0)
   const [customName, setCustomName] = useState('')
+  const now = useNow()
   const sessionBadge = sessionProgress(history, workout)
   const totalVolume = workoutVolume(workout)
+  const activeRest = restTimer && restTimer.workoutId === workout.id ? restTimer : null
+  const alertedRestKey = useRef<string | null>(null)
 
   useEffect(() => {
-    if (restLeft <= 0) return
-    const timer = window.setTimeout(() => setRestLeft((value) => value - 1), 1000)
-    return () => window.clearTimeout(timer)
-  }, [restLeft])
+    if (!activeRest || activeRest.alerted) return
+    if (remainingSeconds(activeRest.endsAt, now) > 0) return
+    const key = `${activeRest.exerciseId}-${activeRest.startedAt}-${activeRest.endsAt}`
+    if (alertedRestKey.current === key) return
+    alertedRestKey.current = key
+    if (!restMuted) playRestChime()
+    vibrateRestDone()
+    onRestTimerChange({ ...activeRest, alerted: true })
+  }, [activeRest, now, onRestTimerChange, restMuted])
 
   const update = (patch: Partial<Workout>) => onChange({ ...cloneWorkout(workout), ...patch })
 
@@ -73,6 +148,23 @@ export function WorkoutView({
     }))
   }
 
+  const startRestFor = (exercise: Exercise) => {
+    unlockRestAudio()
+    if (!editing) onEnsureSessionClock()
+    if (!restEnabled) return
+    const durationSeconds = resolveRestSeconds(exercise)
+    const startedAt = Date.now()
+    onRestTimerChange({
+      workoutId: workout.id,
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      durationSeconds,
+      startedAt,
+      endsAt: startedAt + durationSeconds * 1000,
+      alerted: false,
+    })
+  }
+
   const addCustom = () => {
     const name = customName.trim()
     if (!name) return
@@ -89,18 +181,78 @@ export function WorkoutView({
   }
 
   return (
-    <div className="px-4 pt-4 pb-36">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <button className="btn btn-ghost" onClick={onCancel}>
-          {editing ? '返回' : '取消'}
-        </button>
-        <div className="text-center">
-          <div className="text-lg font-black">{editing ? '编辑训练' : '训练打卡'}</div>
-          <div className="muted text-xs">{workout.date}</div>
+    <div className={`workout-view ${activeRest ? 'workout-view-resting' : ''}`}>
+      <div className="workout-sticky">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <button className="btn btn-ghost" onClick={onCancel}>
+            {editing ? '返回' : '取消'}
+          </button>
+          <div className="text-center">
+            <div className="text-lg font-black">{editing ? '编辑训练' : '训练打卡'}</div>
+            <div className="muted text-xs">{workout.date}</div>
+          </div>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              unlockRestAudio()
+              onFinish()
+            }}
+          >
+            {editing ? '保存' : '完成'}
+          </button>
         </div>
-        <button className="btn btn-primary" onClick={onFinish}>
-          {editing ? '保存' : '完成'}
-        </button>
+
+        <SessionRestBar
+          now={now}
+          clock={sessionClock}
+          restTimer={activeRest}
+          restMuted={restMuted}
+          editing={editing}
+          onTogglePause={() => {
+            unlockRestAudio()
+            if (!sessionClock) {
+              onEnsureSessionClock()
+              return
+            }
+            if (sessionClock.runningSince == null) {
+              onSessionClockChange({ ...sessionClock, runningSince: Date.now() })
+            } else {
+              const elapsed =
+                sessionClock.elapsedBeforeMs + Math.max(0, Date.now() - sessionClock.runningSince)
+              onSessionClockChange({
+                ...sessionClock,
+                elapsedBeforeMs: elapsed,
+                runningSince: null,
+              })
+            }
+          }}
+          onAdjustRest={(deltaSeconds) => {
+            if (!activeRest) return
+            unlockRestAudio()
+            const endsAt = adjustRestEndsAt(activeRest.endsAt, deltaSeconds)
+            onRestTimerChange({
+              ...activeRest,
+              endsAt,
+              alerted: remainingSeconds(endsAt, Date.now()) <= 0 ? activeRest.alerted : false,
+            })
+          }}
+          onResetRest={() => {
+            if (!activeRest) return
+            unlockRestAudio()
+            const startedAt = Date.now()
+            onRestTimerChange({
+              ...activeRest,
+              startedAt,
+              endsAt: startedAt + activeRest.durationSeconds * 1000,
+              alerted: false,
+            })
+          }}
+          onSkipRest={() => onRestTimerChange(null)}
+          onToggleMute={() => {
+            unlockRestAudio()
+            onRestMutedChange(!restMuted)
+          }}
+        />
       </div>
 
       <section className="card mb-3 p-4">
@@ -177,9 +329,7 @@ export function WorkoutView({
           history={history}
           onUpdate={(updater) => updateExercise(exercise.id, updater)}
           onBump={(index, patch) => bumpSet(exercise.id, index, patch)}
-          onCompleted={() => {
-            if (restEnabled) setRestLeft(90)
-          }}
+          onCompleted={() => startRestFor(exercise)}
           onRemove={() => {
             const next = cloneWorkout(workout)
             next.exercises = next.exercises.filter((item) => item.id !== exercise.id)
@@ -209,13 +359,7 @@ export function WorkoutView({
             <div className="muted text-xs">本次总容量</div>
             <div className="text-xl font-black">{formatVolume(totalVolume)}</div>
           </div>
-          {restLeft > 0 ? (
-            <button className="btn btn-primary" onClick={() => setRestLeft(0)}>
-              休息 {restLeft}s · 跳过
-            </button>
-          ) : (
-            <Badge badge={sessionBadge} />
-          )}
+          <Badge badge={sessionBadge} />
         </div>
       </div>
     </div>
@@ -246,6 +390,8 @@ function ExerciseCard({
   const reps = exerciseCompletedReps(exercise)
   const unweighted = isUnweightedBodyweight(exercise)
   const prevMetric = previous ? exerciseMetric(previous.exercise) : null
+  const recommendation = recommendRest(exercise.name)
+  const restSeconds = resolveRestSeconds(exercise)
 
   const previousText = useMemo(() => {
     if (!previous) return '首次记录，完成后会成为对比基准'
@@ -259,10 +405,33 @@ function ExerciseCard({
     <section className="card mb-3 p-4">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
-          <div className="text-lg font-black">{exercise.name}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="text-lg font-black">{exercise.name}</div>
+            {exercise.equipment.trim() ? (
+              <span className="equip-badge">{exercise.equipment.trim()}</span>
+            ) : null}
+          </div>
           <div className="muted text-xs">{volumeHint(exercise.mode)}</div>
         </div>
         <Badge badge={badge} />
+      </div>
+
+      <div className="rest-recommend mb-3">
+        <div className="text-sm font-bold">推荐组间 {recommendation.rangeLabel}</div>
+        <div className="muted mt-1 text-xs">
+          {recommendation.label} · 当前计时 {restSeconds} 秒
+        </div>
+        <div className="rest-presets mt-2">
+          {REST_PRESETS.map((seconds) => (
+            <button
+              key={seconds}
+              className={`btn px-3 py-2 text-sm ${restSeconds === seconds ? 'btn-primary' : ''}`}
+              onClick={() => onUpdate((current) => ({ ...current, restSeconds: seconds }))}
+            >
+              {seconds}s
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="mb-3 grid grid-cols-2 gap-2">
@@ -306,17 +475,34 @@ function ExerciseCard({
 
       {exercise.sets.map((set, index) => (
         <div key={index} className="mb-3 rounded-2xl border border-white/5 p-3">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <div className="font-bold">第 {index + 1} 组</div>
-            <button
-              className={`btn ${set.completed ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => {
-                onBump(index, { completed: !set.completed })
-                if (!set.completed) onCompleted()
-              }}
-            >
-              {set.completed ? '已完成' : '打勾'}
-            </button>
+            <div className="flex gap-2">
+              {index > 0 ? (
+                <button
+                  className="btn btn-ghost px-3 py-2 text-sm"
+                  onClick={() => {
+                    const previousSet = exercise.sets[index - 1]
+                    if (!previousSet) return
+                    onBump(index, {
+                      weightKg: previousSet.weightKg,
+                      reps: previousSet.reps,
+                    })
+                  }}
+                >
+                  复制上组
+                </button>
+              ) : null}
+              <button
+                className={`btn ${set.completed ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => {
+                  onBump(index, { completed: !set.completed })
+                  if (!set.completed) onCompleted()
+                }}
+              >
+                {set.completed ? '已完成' : '打勾'}
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -376,9 +562,14 @@ function ExerciseCard({
       <div className="mb-3 flex gap-2">
         <button
           className="btn flex-1"
-          onClick={() => onUpdate((current) => ({ ...current, sets: [...current.sets, emptySet()] }))}
+          onClick={() =>
+            onUpdate((current) => ({
+              ...current,
+              sets: [...current.sets, copySetValues(sourceSetForNew(current.sets))],
+            }))
+          }
         >
-          加一组
+          + 加一组
         </button>
         <button
           className="btn flex-1"
