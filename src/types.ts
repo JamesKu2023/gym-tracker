@@ -15,6 +15,8 @@ export interface Exercise {
   equipment: string
   mode: ExerciseMode
   sets: WorkoutSet[]
+  /** Optional per-exercise rest override in seconds. */
+  restSeconds?: number
 }
 
 export interface Workout {
@@ -34,9 +36,29 @@ export interface ExportPayload {
   workouts: Workout[]
 }
 
+export interface SessionClock {
+  workoutId: string
+  elapsedBeforeMs: number
+  runningSince: number | null
+}
+
+export interface RestTimerState {
+  workoutId: string
+  exerciseId: string
+  exerciseName: string
+  durationSeconds: number
+  startedAt: number
+  endsAt: number
+  alerted: boolean
+}
+
 export interface AppData {
   workouts: Workout[]
   draft: Workout | null
+  sessionClock?: SessionClock | null
+  restTimer?: RestTimerState | null
+  restMuted?: boolean
+  restEnabled?: boolean
 }
 
 export type MetricKind = 'volume' | 'reps'

@@ -36,6 +36,16 @@ describe('JSON import deduplication', () => {
     expect(payload.workouts).toHaveLength(1)
     expect(payload.workouts[0]?.id).toBe('w-2026-12-18-chest')
     expect(payload.workouts[0]?.exercises[0]?.sets[0]?.weightKg).toBe(50)
+    expect(payload.workouts[0]?.exercises[0]?.restSeconds).toBeUndefined()
+  })
+
+  it('keeps optional restSeconds when present and ignores missing values', () => {
+    const withRest = SAMPLE.replace(
+      '"mode": "barbell"',
+      '"mode": "barbell", "restSeconds": 150',
+    )
+    const payload = parseImportJson(withRest)
+    expect(payload.workouts[0]?.exercises[0]?.restSeconds).toBe(150)
   })
 
   it('does not duplicate workouts when the same file is imported twice', () => {

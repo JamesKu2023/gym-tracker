@@ -54,6 +54,9 @@ export function createExercise(template: TemplateExercise, previous?: Exercise):
     equipment: template.equipment,
     mode: template.mode,
     sets,
+    ...(typeof previous?.restSeconds === 'number' && previous.restSeconds > 0
+      ? { restSeconds: previous.restSeconds }
+      : {}),
   }
 }
 
