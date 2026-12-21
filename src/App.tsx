@@ -1,0 +1,218 @@
+import { useEffect, useMemo, useState } from 'react'
+import { HistoryView } from './components/HistoryView'
+import { HomeView } from './components/HomeView'
+import { ImportModal } from './components/ImportModal'
+import { TrendsView } from './components/TrendsView'
+import { WorkoutView } from './components/WorkoutView'
+import { exerciseKey, findPreviousExercise } from './lib/compare'
+import {
+  buildExportPayload,
+  downloadTextFile,
+  ImportError,
+  mergeWorkoutsById,
+  parseImportJson,
+  workoutsToCsv,
+} from './lib/importExport'
+import { loadAppData, saveWorkouts } from './lib/storage'
+import { createWorkoutFromTemplate } from './lib/templates'
+import type { MuscleGroup, Workout } from './types'
+
+type Tab = 'home' | 'trends' | 'history'
+
+function sortWorkouts(workouts: Workout[]): Workout[] {
+  return [...workouts].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+}
+
+function finalizeWorkout(workout: Workout, startedAt: number | null): Workout {
+  const durationMinutes =
+    workout.durationMinutes > 0
+      ? workout.durationMinutes
+      : startedAt
+        ? Math.max(1, Math.round((Date.now() - startedAt) / 60000))
+        : 0
+
+  return {
+    ...workout,
+    durationMinutes,
+    exercises: workout.exercises
+      .map((exercise) => ({
+        ...exercise,
+        sets: exercise.sets.filter((set) => set.completed || set.reps > 0 || set.weightKg > 0),
+      }))
+      .filter((exercise) => exercise.sets.some((set) => set.completed)),
+  }
+}
+
+export default function App() {
+  const initial = useMemo(() => loadAppData(), [])
+  const [workouts, setWorkouts] = useState<Workout[]>(() => sortWorkouts(initial.workouts))
+  const [draft, setDraft] = useState<Workout | null>(initial.draft)
+  const [editing, setEditing] = useState<Workout | null>(null)
+  const [tab, setTab] = useState<Tab>('home')
+  const [importOpen, setImportOpen] = useState(false)
+  const [toast, setToast] = useState('')
+  const [startedAt, setStartedAt] = useState<number | null>(initial.draft ? Date.now() : null)
+  const [restEnabled, setRestEnabled] = useState(true)
+
+  useEffect(() => {
+    saveWorkouts(workouts, draft)
+  }, [workouts, draft])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(''), 2400)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const showToast = (message: string) => setToast(message)
+
+  const startWorkout = (group: Exclude<MuscleGroup, '其他'>) => {
+    if (draft && !window.confirm('已有进行中的训练，开始新训练会覆盖当前草稿。继续？')) return
+    const latest = new Map<string, (typeof workouts)[number]['exercises'][number]>()
+    const probe = createWorkoutFromTemplate(group, new Map(), exerciseKey)
+    for (const exercise of probe.exercises) {
+      const previous = findPreviousExercise(workouts, probe, exercise.name, exercise.equipment)
+      if (previous) latest.set(exerciseKey(exercise.name, exercise.equipment), previous.exercise)
+    }
+    const workout = createWorkoutFromTemplate(group, latest, exerciseKey)
+    setDraft(workout)
+    setStartedAt(Date.now())
+    setEditing(null)
+  }
+
+  const persistFinished = (workout: Workout, started: number | null) => {
+    const finished = finalizeWorkout(workout, started)
+    if (finished.exercises.length === 0) {
+      showToast('请至少完成一组再保存')
+      return false
+    }
+    setWorkouts((current) => sortWorkouts([finished, ...current.filter((item) => item.id !== finished.id)]))
+    return true
+  }
+
+  const handleImportText = (text: string) => {
+    try {
+      const payload = parseImportJson(text)
+      const merged = mergeWorkoutsById(workouts, payload.workouts)
+      setWorkouts(sortWorkouts(merged.workouts))
+      setImportOpen(false)
+      showToast(`导入完成：新增 ${merged.added} 条，跳过重复 ${merged.skipped} 条`)
+    } catch (error) {
+      showToast(error instanceof ImportError ? error.message : '导入失败')
+    }
+  }
+
+  const activeWorkout = editing ?? draft
+
+  return (
+    <div className="app-shell">
+      {activeWorkout ? (
+        <WorkoutView
+          workout={activeWorkout}
+          history={workouts}
+          restEnabled={restEnabled}
+          editing={Boolean(editing)}
+          onChange={(next) => {
+            if (editing) setEditing(next)
+            else setDraft(next)
+          }}
+          onFinish={() => {
+            if (editing) {
+              if (persistFinished(editing, null)) {
+                setEditing(null)
+                setTab('history')
+                showToast('训练已更新')
+              }
+              return
+            }
+            if (draft && persistFinished(draft, startedAt)) {
+              setDraft(null)
+              setStartedAt(null)
+              setTab('history')
+              showToast('训练已保存')
+            }
+          }}
+          onCancel={() => {
+            if (editing) {
+              setEditing(null)
+              return
+            }
+            if (window.confirm('放弃当前未完成的训练？')) {
+              setDraft(null)
+              setStartedAt(null)
+            }
+          }}
+        />
+      ) : (
+        <>
+          {tab === 'home' ? (
+            <HomeView
+              workouts={workouts}
+              draft={draft}
+              onStart={startWorkout}
+              onResume={() => undefined}
+              onImport={() => setImportOpen(true)}
+            />
+          ) : null}
+          {tab === 'trends' ? <TrendsView workouts={workouts} /> : null}
+          {tab === 'history' ? (
+            <HistoryView
+              workouts={workouts}
+              onOpen={(workout) => setEditing(structuredClone(workout))}
+              onDelete={(id) => setWorkouts((current) => current.filter((workout) => workout.id !== id))}
+              onExportJson={() => {
+                const payload = buildExportPayload(workouts)
+                downloadTextFile(
+                  `gym-tracker-${payload.exportedAt.slice(0, 10)}.json`,
+                  JSON.stringify(payload, null, 2),
+                  'application/json',
+                )
+              }}
+              onExportCsv={() => {
+                downloadTextFile(
+                  `gym-tracker-${new Date().toISOString().slice(0, 10)}.csv`,
+                  workoutsToCsv(workouts),
+                  'text/csv;charset=utf-8',
+                )
+              }}
+              onImport={() => setImportOpen(true)}
+            />
+          ) : null}
+
+          {tab === 'home' ? (
+            <div className="px-4 pt-3">
+              <label className="card flex items-center justify-between p-4 text-sm">
+                <span>完成一组后启动 90 秒休息计时</span>
+                <input
+                  type="checkbox"
+                  checked={restEnabled}
+                  onChange={(event) => setRestEnabled(event.target.checked)}
+                />
+              </label>
+            </div>
+          ) : null}
+
+          <nav className="tabbar">
+            <button className={tab === 'home' ? 'active' : ''} onClick={() => setTab('home')}>
+              打卡
+            </button>
+            <button className={tab === 'trends' ? 'active' : ''} onClick={() => setTab('trends')}>
+              趋势
+            </button>
+            <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
+              历史
+            </button>
+          </nav>
+        </>
+      )}
+
+      {importOpen ? <ImportModal onClose={() => setImportOpen(false)} onImportText={handleImportText} /> : null}
+
+      {toast ? (
+        <div className="fixed top-[calc(12px+var(--safe-top))] right-4 left-4 z-50 rounded-2xl bg-teal-300 px-4 py-3 text-center font-bold text-teal-950">
+          {toast}
+        </div>
+      ) : null}
+    </div>
+  )
+}
