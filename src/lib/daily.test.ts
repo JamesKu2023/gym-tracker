@@ -98,6 +98,9 @@ describe('phone cleanup', () => {
       'photos-redirect://',
       'shareddocuments://',
     ])
+    expect(PHONE_CLEANUP_STEPS[1]?.title).toBe('排查大体积 & 长期不用的无效 App')
+    expect(PHONE_CLEANUP_STEPS[1]?.actionLabel).toBe('运行快捷指令')
+    expect(PHONE_CLEANUP_STEPS[1]?.hint).toContain('上次使用时间')
     expect(PHONE_CLEANUP_STEPS[1]?.helper).toContain('prefs:root=General&path=STORAGE_MGMT')
   })
 })

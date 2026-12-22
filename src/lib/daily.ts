@@ -42,8 +42,8 @@ export const PHONE_CLEANUP_STEPS: {
     actionHref: 'weixin://',
   },
   {
-    title: '检查 iPhone 储存空间',
-    hint: '设置 → 通用 → iPhone 储存空间，处理大户 / 开启「卸载未使用的 App」',
+    title: '排查大体积 & 长期不用的无效 App',
+    hint: '点右侧按钮直达「iPhone 储存空间」（列表会自动显示每个 App 的占用体积与“上次使用时间”），优先卸载“从未使用”或超过 3 个月未打开且占空间大的无效/重复 App，并开启「卸载未使用的 App」。',
     actionLabel: '运行快捷指令',
     actionHref: 'shortcuts://run-shortcut?name=%E6%89%8B%E6%9C%BA%E5%87%8F%E8%B4%9F',
     helper: `Safari / 主屏幕 PWA 无法直接打开 prefs:。请在「快捷指令」新建名为「${PHONE_CLEANUP_SHORTCUT_NAME}」的 1 步指令，动作设为打开 URL：${PHONE_CLEANUP_STORAGE_URL}`,
