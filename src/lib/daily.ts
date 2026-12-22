@@ -7,10 +7,10 @@ import type {
   ExportPayload,
   HabitItem,
   HabitScope,
-  PhoneCleanupState,
   Workout,
 } from '../types'
-import { daysBetween, isIsoDate, shiftIsoDate, todayIsoDate, uid } from './ids'
+import { mergeHealthLogs, parseHealthLogs } from './health'
+import { isIsoDate, lastSevenDays, shiftIsoDate, uid } from './ids'
 
 export const HABIT_SCOPES: HabitScope[] = ['all', 'training', 'rest']
 
@@ -24,43 +24,6 @@ export const DAY_KIND_LABELS: Record<DayKind, string> = {
   training: '训练日',
   rest: '休息日',
 }
-
-export const PHONE_CLEANUP_SHORTCUT_NAME = '手机减负'
-export const PHONE_CLEANUP_STORAGE_URL = 'prefs:root=General&path=STORAGE_MGMT'
-
-export const PHONE_CLEANUP_STEPS: {
-  title: string
-  hint: string
-  actionLabel: string
-  actionHref: string
-  helper?: string
-}[] = [
-  {
-    title: '清理常用聊天/社交 App 缓存',
-    hint: '如微信：我 → 设置 → 通用 → 存储空间 → 清理缓存',
-    actionLabel: '打开微信',
-    actionHref: 'weixin://',
-  },
-  {
-    title: '排查大体积 & 长期不用的无效 App',
-    hint: '点右侧按钮直达「iPhone 储存空间」（列表会自动显示每个 App 的占用体积与“上次使用时间”），优先卸载“从未使用”或超过 3 个月未打开且占空间大的无效/重复 App，并开启「卸载未使用的 App」。',
-    actionLabel: '运行快捷指令',
-    actionHref: 'shortcuts://run-shortcut?name=%E6%89%8B%E6%9C%BA%E5%87%8F%E8%B4%9F',
-    helper: `Safari / 主屏幕 PWA 无法直接打开 prefs:。请在「快捷指令」新建名为「${PHONE_CLEANUP_SHORTCUT_NAME}」的 1 步指令，动作设为打开 URL：${PHONE_CLEANUP_STORAGE_URL}`,
-  },
-  {
-    title: '清空相册「最近删除」与合并「重复项目」',
-    hint: '照片 → 更多项目',
-    actionLabel: '打开相册',
-    actionHref: 'photos-redirect://',
-  },
-  {
-    title: '清理浏览器与「文件」下载项',
-    hint: 'Safari：设置 → Safari → 清除历史记录与网站数据；文件 App：下载项 / 最近删除',
-    actionLabel: '打开文件',
-    actionHref: 'shareddocuments://',
-  },
-]
 
 export const DEFAULT_HABITS: HabitItem[] = [
   {
@@ -137,17 +100,13 @@ export function defaultGoals(): BodyGoals {
   return { targetWeightKg: null, targetWaistCm: null }
 }
 
-export function defaultPhoneCleanup(): PhoneCleanupState {
-  return { lastCompletedDate: null, checkedSteps: [] }
-}
-
 export function defaultDailyState(): DailyState {
   return {
     habits: defaultHabits(),
     dailyLogs: [],
     measurements: [],
     goals: defaultGoals(),
-    phoneCleanup: defaultPhoneCleanup(),
+    healthLogs: [],
   }
 }
 
@@ -263,25 +222,6 @@ export function parseGoals(raw: unknown): BodyGoals {
   }
 }
 
-export function parsePhoneCleanup(raw: unknown): PhoneCleanupState {
-  if (!raw || typeof raw !== 'object') return defaultPhoneCleanup()
-  const item = raw as Record<string, unknown>
-  const last = asString(item.lastCompletedDate).trim()
-  const checkedSteps = Array.isArray(item.checkedSteps)
-    ? [
-        ...new Set(
-          item.checkedSteps
-            .map((step) => Number(step))
-            .filter((step) => Number.isInteger(step) && step >= 0 && step < PHONE_CLEANUP_STEPS.length),
-        ),
-      ].sort((a, b) => a - b)
-    : []
-  return {
-    lastCompletedDate: isIsoDate(last) ? last : null,
-    checkedSteps,
-  }
-}
-
 export function parseDailyState(raw: unknown, seedMissingHabits = true): DailyState {
   const item = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   return {
@@ -293,7 +233,7 @@ export function parseDailyState(raw: unknown, seedMissingHabits = true): DailySt
     dailyLogs: parseDailyLogs(item.dailyLogs),
     measurements: parseMeasurements(item.measurements),
     goals: parseGoals(item.goals),
-    phoneCleanup: parsePhoneCleanup(item.phoneCleanup),
+    healthLogs: parseHealthLogs(item.healthLogs),
   }
 }
 
@@ -303,7 +243,7 @@ export function hasDailyPayload(raw: Record<string, unknown>): boolean {
     raw.dailyLogs !== undefined ||
     raw.measurements !== undefined ||
     raw.goals !== undefined ||
-    raw.phoneCleanup !== undefined
+    raw.healthLogs !== undefined
   )
 }
 
@@ -332,7 +272,8 @@ export function mergeDailyImport(
       (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
     ),
     goals: raw.goals !== undefined ? incoming.goals : current.goals,
-    phoneCleanup: raw.phoneCleanup !== undefined ? incoming.phoneCleanup : current.phoneCleanup,
+    healthLogs:
+      raw.healthLogs !== undefined ? mergeHealthLogs(current.healthLogs, incoming.healthLogs) : current.healthLogs,
   }
 }
 
@@ -368,10 +309,6 @@ export function dayProgress(
   const done = items.filter((item) => checked.has(item.id)).length
   const total = items.length
   return { done, total, ratio: total === 0 ? 0 : done / total }
-}
-
-export function lastSevenDays(endDate: string): string[] {
-  return Array.from({ length: 7 }, (_, index) => shiftIsoDate(endDate, index - 6))
 }
 
 export function weekConsistency(
@@ -425,36 +362,6 @@ export function formatGap(current: number, target: number | null, unit: string):
   if (gap === 0) return `已达目标 ${target}${unit}`
   if (gap > 0) return `距目标还差 ${gap}${unit}`
   return `已低于目标 ${Math.abs(gap)}${unit}`
-}
-
-export function daysSinceCleanup(state: PhoneCleanupState, today = todayIsoDate()): number | null {
-  if (!state.lastCompletedDate) return null
-  return Math.max(0, daysBetween(state.lastCompletedDate, today))
-}
-
-export function shouldNudgeCleanup(state: PhoneCleanupState, today = todayIsoDate()): boolean {
-  const days = daysSinceCleanup(state, today)
-  return days === null || days >= 30
-}
-
-export function toggleCleanupStep(
-  state: PhoneCleanupState,
-  step: number,
-  today = todayIsoDate(),
-): PhoneCleanupState {
-  const checked = new Set(state.checkedSteps)
-  if (checked.has(step)) checked.delete(step)
-  else checked.add(step)
-  const checkedSteps = [...checked].sort((a, b) => a - b)
-  const complete = checkedSteps.length === PHONE_CLEANUP_STEPS.length
-  return {
-    lastCompletedDate: complete ? today : state.lastCompletedDate,
-    checkedSteps,
-  }
-}
-
-export function resetCleanupRound(state: PhoneCleanupState): PhoneCleanupState {
-  return { lastCompletedDate: state.lastCompletedDate, checkedSteps: [] }
 }
 
 export function createHabit(title: string, hint: string, scope: HabitScope, order: number): HabitItem {

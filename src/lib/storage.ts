@@ -83,7 +83,7 @@ export function saveAppData(data: AppData): void {
       dailyLogs: daily.dailyLogs,
       measurements: daily.measurements,
       goals: daily.goals,
-      phoneCleanup: daily.phoneCleanup,
+      healthLogs: daily.healthLogs,
     }),
   )
 }

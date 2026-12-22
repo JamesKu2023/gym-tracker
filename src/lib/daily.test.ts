@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Workout } from '../types'
 import {
-  PHONE_CLEANUP_STEPS,
   applicableHabits,
   dayProgress,
   defaultDailyState,
@@ -10,8 +9,6 @@ import {
   inferDayKind,
   mergeDailyImport,
   parseDailyState,
-  shouldNudgeCleanup,
-  toggleCleanupStep,
   waistHipRatio,
   weekConsistency,
 } from './daily'
@@ -77,34 +74,6 @@ describe('body measurements helpers', () => {
   })
 })
 
-describe('phone cleanup', () => {
-  it('marks completion when all four steps are checked', () => {
-    let state: { lastCompletedDate: string | null; checkedSteps: number[] } = {
-      lastCompletedDate: null,
-      checkedSteps: [],
-    }
-    for (const step of [0, 1, 2, 3]) {
-      state = toggleCleanupStep(state, step, '2026-12-22')
-    }
-    expect(state.lastCompletedDate).toBe('2026-12-22')
-    expect(shouldNudgeCleanup(state, '2026-12-22')).toBe(false)
-    expect(shouldNudgeCleanup(state, '2027-01-21')).toBe(true)
-  })
-
-  it('exposes one-tap iOS launch links for each cleanup step', () => {
-    expect(PHONE_CLEANUP_STEPS.map((step) => step.actionHref)).toEqual([
-      'weixin://',
-      'shortcuts://run-shortcut?name=%E6%89%8B%E6%9C%BA%E5%87%8F%E8%B4%9F',
-      'photos-redirect://',
-      'shareddocuments://',
-    ])
-    expect(PHONE_CLEANUP_STEPS[1]?.title).toBe('排查大体积 & 长期不用的无效 App')
-    expect(PHONE_CLEANUP_STEPS[1]?.actionLabel).toBe('运行快捷指令')
-    expect(PHONE_CLEANUP_STEPS[1]?.hint).toContain('上次使用时间')
-    expect(PHONE_CLEANUP_STEPS[1]?.helper).toContain('prefs:root=General&path=STORAGE_MGMT')
-  })
-})
-
 describe('daily persistence compatibility', () => {
   it('seeds generic habits when loading workout-only storage', () => {
     const daily = parseDailyState({ workouts: [] }, true)
@@ -136,5 +105,18 @@ describe('daily persistence compatibility', () => {
     expect(merged.dailyLogs).toHaveLength(1)
     expect(merged.measurements.map((item) => item.id)).toEqual(['m-1', 'm-2'])
     expect(merged.goals.targetWeightKg).toBe(68)
+  })
+
+  it('merges health logs by date and ignores leftover phone cleanup fields', () => {
+    const current = defaultDailyState()
+    current.healthLogs = [{ date: '2026-12-21', sleepHours: 7.1, restingHr: 55, hrv: null, steps: null, activeKcal: null, mindfulMinutes: 8, energy: null }]
+    current.dailyLogs = [{ date: '2026-12-21', kind: 'rest', checkedIds: ['habit-water'] }]
+    const merged = mergeDailyImport(current, {
+      healthLogs: [{ date: '2026-12-22', sleepHours: 7.4, restingHr: 54 }],
+      phoneCleanup: { lastCompletedDate: '2026-12-01', checkedSteps: [0] },
+    })
+    expect(merged.healthLogs.map((item) => item.date)).toEqual(['2026-12-21', '2026-12-22'])
+    expect(merged.dailyLogs[0]?.checkedIds).toEqual(['habit-water'])
+    expect('phoneCleanup' in merged).toBe(false)
   })
 })

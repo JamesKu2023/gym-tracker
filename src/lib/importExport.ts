@@ -123,7 +123,7 @@ export function parseImportJson(text: string): ExportPayload {
     if (payload.dailyLogs !== undefined) result.dailyLogs = daily.dailyLogs
     if (payload.measurements !== undefined) result.measurements = daily.measurements
     if (payload.goals !== undefined) result.goals = daily.goals
-    if (payload.phoneCleanup !== undefined) result.phoneCleanup = daily.phoneCleanup
+    if (payload.healthLogs !== undefined) result.healthLogs = daily.healthLogs
   }
   return result
 }
@@ -182,10 +182,7 @@ export function buildExportPayload(
     }))
     payload.measurements = daily.measurements.map((item) => ({ ...item }))
     payload.goals = { ...daily.goals }
-    payload.phoneCleanup = {
-      lastCompletedDate: daily.phoneCleanup.lastCompletedDate,
-      checkedSteps: [...daily.phoneCleanup.checkedSteps],
-    }
+    payload.healthLogs = daily.healthLogs.map((item) => ({ ...item }))
   }
   return payload
 }

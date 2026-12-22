@@ -59,10 +59,12 @@ export function BodyTrendChart({
   points,
   unit,
   emptyText = '暂无体测数据，保存一次后会显示在这里',
+  compact = false,
 }: {
   points: TrendPoint[]
   unit: string
   emptyText?: string
+  compact?: boolean
 }) {
   if (points.length === 0) {
     return <div className="muted px-1 py-6 text-center text-sm">{emptyText}</div>
@@ -88,21 +90,35 @@ export function BodyTrendChart({
 
   return (
     <div>
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-28 w-full" role="img" aria-label={`${unit}趋势图`}>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className={`${compact ? 'h-20' : 'h-28'} w-full`}
+        role="img"
+        aria-label={`${unit}趋势图`}
+      >
         <path d={line} fill="none" stroke="#2dd4bf" strokeWidth="3" strokeLinejoin="round" />
         {coords.map((item) => (
           <circle key={`${item.point.date}-${item.x}`} cx={item.x} cy={item.y} r="3.5" fill="#99f6e4" />
         ))}
       </svg>
-      <div className="mt-1 flex justify-between text-xs muted">
-        <span>{points[0]?.date}</span>
-        <span>
+      {compact ? (
+        <div className="muted mt-1 text-center text-xs">
           最新 {points[points.length - 1]?.value}
           {unit}
-        </span>
-        <span>{points[points.length - 1]?.date}</span>
-      </div>
-      {points.length === 1 ? <p className="muted mt-1 text-center text-xs">再记录一次即可看到趋势变化</p> : null}
+        </div>
+      ) : (
+        <>
+          <div className="mt-1 flex justify-between text-xs muted">
+            <span>{points[0]?.date}</span>
+            <span>
+              最新 {points[points.length - 1]?.value}
+              {unit}
+            </span>
+            <span>{points[points.length - 1]?.date}</span>
+          </div>
+          {points.length === 1 ? <p className="muted mt-1 text-center text-xs">再记录一次即可看到趋势变化</p> : null}
+        </>
+      )}
     </div>
   )
 }

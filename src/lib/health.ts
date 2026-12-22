@@ -1,0 +1,320 @@
+import type { DayKind, HealthLog } from '../types'
+import { isIsoDate, lastSevenDays } from './ids'
+
+export type RecoveryStatus = 'good' | 'mild' | 'low'
+
+export interface RecoveryAverages {
+  sleepHours: number | null
+  restingHr: number | null
+  steps: number | null
+  mindfulMinutes: number | null
+}
+
+export interface RecoveryGuidance {
+  status: RecoveryStatus | null
+  statusLabel: string
+  note: string
+  averages: RecoveryAverages
+  baselineRestingHr: number | null
+  training: string
+  diet: string
+  evening: string
+  sleepPoints: { date: string; value: number; label: string }[]
+  hrPoints: { date: string; value: number; label: string }[]
+}
+
+function asOptionalNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+function asPositive(value: unknown): number | null {
+  const n = asOptionalNumber(value)
+  return n !== null && n > 0 ? n : null
+}
+
+function asNonNegative(value: unknown): number | null {
+  const n = asOptionalNumber(value)
+  return n !== null && n >= 0 ? n : null
+}
+
+function asEnergy(value: unknown): number | null {
+  const n = asOptionalNumber(value)
+  if (n === null) return null
+  const rounded = Math.round(n)
+  return rounded >= 1 && rounded <= 5 ? rounded : null
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10
+}
+
+export function parseHealthLog(raw: unknown): HealthLog | null {
+  if (!raw || typeof raw !== 'object') return null
+  const item = raw as Record<string, unknown>
+  const date = typeof item.date === 'string' ? item.date.trim() : ''
+  if (!isIsoDate(date)) return null
+  const log: HealthLog = {
+    date,
+    sleepHours: asPositive(item.sleepHours),
+    restingHr: asPositive(item.restingHr),
+    hrv: asPositive(item.hrv),
+    steps: asNonNegative(item.steps),
+    activeKcal: asNonNegative(item.activeKcal),
+    mindfulMinutes: asNonNegative(item.mindfulMinutes),
+    energy: asEnergy(item.energy),
+  }
+  if (
+    log.sleepHours === null &&
+    log.restingHr === null &&
+    log.hrv === null &&
+    log.steps === null &&
+    log.activeKcal === null &&
+    log.mindfulMinutes === null &&
+    log.energy === null
+  ) {
+    return null
+  }
+  return log
+}
+
+export function parseHealthLogs(raw: unknown): HealthLog[] {
+  if (!Array.isArray(raw)) return []
+  const map = new Map<string, HealthLog>()
+  for (const item of raw) {
+    const log = parseHealthLog(item)
+    if (log) map.set(log.date, mergeHealthLog(map.get(log.date), log))
+  }
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function mergeHealthLog(current: HealthLog | undefined, incoming: HealthLog): HealthLog {
+  if (!current) return { ...incoming }
+  return {
+    date: incoming.date,
+    sleepHours: incoming.sleepHours ?? current.sleepHours,
+    restingHr: incoming.restingHr ?? current.restingHr,
+    hrv: incoming.hrv ?? current.hrv,
+    steps: incoming.steps ?? current.steps,
+    activeKcal: incoming.activeKcal ?? current.activeKcal,
+    mindfulMinutes: incoming.mindfulMinutes ?? current.mindfulMinutes,
+    energy: incoming.energy ?? current.energy,
+  }
+}
+
+export function mergeHealthLogs(current: HealthLog[], incoming: HealthLog[]): HealthLog[] {
+  const map = new Map(current.map((log) => [log.date, log]))
+  for (const log of incoming) {
+    map.set(log.date, mergeHealthLog(map.get(log.date), log))
+  }
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function upsertHealthLog(logs: HealthLog[], next: HealthLog): HealthLog[] {
+  return mergeHealthLogs(
+    logs.filter((log) => log.date !== next.date),
+    [next],
+  )
+}
+
+export class HealthImportError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'HealthImportError'
+  }
+}
+
+export function parseHealthImportJson(text: string): HealthLog[] {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new HealthImportError('JSON 无法解析，请检查格式')
+  }
+  if (Array.isArray(parsed)) {
+    const logs = parseHealthLogs(parsed)
+    if (logs.length === 0) throw new HealthImportError('没有可用的健康快照记录')
+    return logs
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new HealthImportError('健康快照需为对象或数组')
+  }
+  const payload = parsed as Record<string, unknown>
+  if (!Array.isArray(payload.healthLogs)) {
+    throw new HealthImportError('缺少 healthLogs 数组')
+  }
+  const logs = parseHealthLogs(payload.healthLogs)
+  if (logs.length === 0) throw new HealthImportError('没有可用的健康快照记录')
+  return logs
+}
+
+export function findHealthLog(logs: HealthLog[], date: string): HealthLog | undefined {
+  return logs.find((log) => log.date === date)
+}
+
+function valuesInWindow(
+  logs: HealthLog[],
+  dates: string[],
+  key: keyof Omit<HealthLog, 'date'>,
+): number[] {
+  const wanted = new Set(dates)
+  return logs
+    .filter((log) => wanted.has(log.date))
+    .map((log) => log[key])
+    .filter((value): value is number => typeof value === 'number')
+}
+
+function average(values: number[]): number | null {
+  if (values.length === 0) return null
+  return round1(values.reduce((sum, value) => sum + value, 0) / values.length)
+}
+
+export function recoveryAverages(logs: HealthLog[], endDate: string): RecoveryAverages {
+  const dates = lastSevenDays(endDate)
+  return {
+    sleepHours: average(valuesInWindow(logs, dates, 'sleepHours')),
+    restingHr: average(valuesInWindow(logs, dates, 'restingHr')),
+    steps: average(valuesInWindow(logs, dates, 'steps')),
+    mindfulMinutes: average(valuesInWindow(logs, dates, 'mindfulMinutes')),
+  }
+}
+
+export function restingHrBaseline(logs: HealthLog[], endDate: string): number | null {
+  const dates = lastSevenDays(endDate).filter((date) => date !== endDate)
+  const prior = average(valuesInWindow(logs, dates, 'restingHr'))
+  return prior ?? recoveryAverages(logs, endDate).restingHr
+}
+
+export function buildRecoveryGuidance(
+  logs: HealthLog[],
+  endDate: string,
+  dayKind: DayKind,
+): RecoveryGuidance {
+  const dates = lastSevenDays(endDate)
+  const averages = recoveryAverages(logs, endDate)
+  const baselineRestingHr = restingHrBaseline(logs, endDate)
+  const today = findHealthLog(logs, endDate)
+  const yesterday = findHealthLog(logs, dates[dates.length - 2] ?? endDate)
+  const sleepPoints = dates
+    .map((date) => {
+      const value = findHealthLog(logs, date)?.sleepHours
+      return value == null ? null : { date, value, label: '睡眠' }
+    })
+    .filter((item): item is { date: string; value: number; label: string } => item !== null)
+  const hrPoints = dates
+    .map((date) => {
+      const value = findHealthLog(logs, date)?.restingHr
+      return value == null ? null : { date, value, label: '静息心率' }
+    })
+    .filter((item): item is { date: string; value: number; label: string } => item !== null)
+
+  const hasData = Boolean(
+    averages.sleepHours !== null ||
+      averages.restingHr !== null ||
+      averages.steps !== null ||
+      averages.mindfulMinutes !== null ||
+      today,
+  )
+
+  if (!hasData) {
+    return {
+      status: null,
+      statusLabel: '暂无数据',
+      note: '导入苹果健康快照，或用下方快速记录补上睡眠与心率。建议会按近 7 日趋势生成，避免被单晚波动带着走。',
+      averages,
+      baselineRestingHr,
+      training: '先补上近几日睡眠和静息心率，再给出训练安排。',
+      diet: dayKind === 'training' ? '训练日可按自己的计划安排碳水和饮水。' : '休息日可按自己的计划控制主食并完成饮水。',
+      evening: '晚上可安排 5–10 分钟呼吸或冥想，帮助收心。',
+      sleepPoints,
+      hrPoints,
+    }
+  }
+
+  const recentSleepLow =
+    (today?.sleepHours != null && today.sleepHours < 6) ||
+    (yesterday?.sleepHours != null && yesterday.sleepHours < 6)
+  const twoShortNights =
+    today?.sleepHours != null &&
+    yesterday?.sleepHours != null &&
+    today.sleepHours < 6 &&
+    yesterday.sleepHours < 6
+  const hrElevated =
+    today?.restingHr != null &&
+    baselineRestingHr != null &&
+    today.restingHr >= baselineRestingHr + 5
+  const hrSlightlyUp =
+    today?.restingHr != null &&
+    baselineRestingHr != null &&
+    today.restingHr >= baselineRestingHr + 3
+  const sleepTrendDown = averages.sleepHours != null && averages.sleepHours < 7
+  const sleepVeryLow = averages.sleepHours != null && averages.sleepHours < 6
+  const mindfulLow =
+    (today?.mindfulMinutes != null && today.mindfulMinutes <= 0) ||
+    (averages.mindfulMinutes != null && averages.mindfulMinutes <= 0)
+  const energyLow = today?.energy != null && today.energy <= 2
+  const highActivity =
+    (today?.steps != null && averages.steps != null && today.steps > averages.steps) ||
+    (today?.activeKcal != null && today.activeKcal >= 400)
+
+  let status: RecoveryStatus = 'good'
+  if (twoShortNights || sleepVeryLow || hrElevated || (energyLow && recentSleepLow)) {
+    status = 'low'
+  } else if (sleepTrendDown || recentSleepLow || hrSlightlyUp || energyLow || mindfulLow) {
+    status = 'mild'
+  }
+
+  const statusLabel = status === 'good' ? '恢复良好' : status === 'mild' ? '轻度疲劳' : '恢复偏低'
+
+  let training = '恢复趋势平稳，可按渐进超负荷计划训练。'
+  if (status === 'low') {
+    training =
+      '近 7 日恢复偏低。建议把训练量下调约 20%，或改成主动恢复 / 散步，并避免冲击最大重量。'
+  } else if (status === 'mild') {
+    training = '恢复略紧。可完成计划训练，但先不加重量、不冲极限组，组间把动作质量放在前面。'
+  }
+
+  let diet =
+    dayKind === 'training'
+      ? '今天是训练日：训练前后适量补充碳水，完成饮水目标，并按自己的计划提醒肌酸。'
+      : '今天是休息日：主食适量、整体偏低碳水，并完成饮水目标。'
+  if (highActivity) {
+    diet += ' 今日活动量高于近 7 日平均，记得额外补水。'
+  }
+  if (status !== 'good') {
+    diet += ' 恢复一般时仍保持规律进餐，避免靠少吃硬扛。'
+  }
+
+  let evening = '今晚按平时节奏收工即可，睡前留一点放松时间。'
+  if (sleepTrendDown || recentSleepLow || mindfulLow) {
+    evening =
+      '睡眠趋势偏紧或今日尚未安排呼吸练习：尽量提早结束晚餐，下午后段不再喝茶或咖啡，睡前做 5–10 分钟呼吸 / 冥想。'
+  }
+
+  return {
+    status,
+    statusLabel,
+    note: '以下建议依据近 7 日趋势和最近两天走势，而不是单晚手表读数的起伏。',
+    averages,
+    baselineRestingHr,
+    training,
+    diet,
+    evening,
+    sleepPoints,
+    hrPoints,
+  }
+}
+
+export function emptyHealthLog(date: string): HealthLog {
+  return {
+    date,
+    sleepHours: null,
+    restingHr: null,
+    hrv: null,
+    steps: null,
+    activeKcal: null,
+    mindfulMinutes: null,
+    energy: null,
+  }
+}

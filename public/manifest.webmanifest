@@ -1,7 +1,7 @@
 {
   "name": "健身训练记录",
   "short_name": "训练记录",
-  "description": "离线可用的健身训练打卡、日常轻记录与容量趋势",
+  "description": "离线可用的健身训练打卡、恢复建议、日常轻记录与容量趋势",
   "lang": "zh-CN",
   "start_url": "/gym-tracker/",
   "scope": "/gym-tracker/",

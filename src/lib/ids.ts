@@ -37,3 +37,7 @@ export function daysBetween(fromIso: string, toIso: string): number {
   if (!Number.isFinite(from) || !Number.isFinite(to)) return 0
   return Math.round((to - from) / 86_400_000)
 }
+
+export function lastSevenDays(endDate: string): string[] {
+  return Array.from({ length: 7 }, (_, index) => shiftIsoDate(endDate, index - 6))
+}

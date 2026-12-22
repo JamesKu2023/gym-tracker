@@ -7,19 +7,16 @@ import type {
   DayKind,
   HabitItem,
   HabitScope,
-  PhoneCleanupState,
   Workout,
 } from '../types'
 import {
   DAY_KIND_LABELS,
-  PHONE_CLEANUP_STEPS,
   SCOPE_LABELS,
   applicableHabits,
   createHabit,
   createMeasurement,
   cycleScope,
   dayProgress,
-  daysSinceCleanup,
   findDailyLog,
   formatDelta,
   formatGap,
@@ -28,10 +25,7 @@ import {
   loggedThisWeek,
   previousMeasurement,
   reorderHabits,
-  resetCleanupRound,
-  shouldNudgeCleanup,
   sortedMeasurements,
-  toggleCleanupStep,
   upsertDailyLog,
   upsertMeasurement,
   waistHipRatio,
@@ -39,6 +33,7 @@ import {
 } from '../lib/daily'
 import { formatDisplayDate, shiftIsoDate, todayIsoDate, weekdayLabel } from '../lib/ids'
 import { BodyTrendChart } from './Chart'
+import { RecoveryCard } from './RecoveryCard'
 
 interface DailyViewProps {
   daily: DailyState
@@ -64,8 +59,6 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
   const [editingHabitId, setEditingHabitId] = useState<string | null>(null)
   const [measureForm, setMeasureForm] = useState(() => emptyMeasureForm(today))
   const [editingMeasureId, setEditingMeasureId] = useState<string | null>(null)
-  const [cleanupOpen, setCleanupOpen] = useState(false)
-  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
 
   const log = findDailyLog(daily.dailyLogs, date)
   const kind = inferDayKind(date, daily.dailyLogs, workouts)
@@ -94,8 +87,6 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
     label: '腰围',
   }))
   const weekLogged = loggedThisWeek(daily.measurements, today)
-  const cleanupDays = daysSinceCleanup(daily.phoneCleanup, today)
-  const cleanupNudge = shouldNudgeCleanup(daily.phoneCleanup, today)
 
   const sortedHabits = useMemo(
     () => [...daily.habits].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
@@ -164,12 +155,10 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
 
   const updateGoals = (goals: BodyGoals) => onChange({ ...daily, goals })
 
-  const updateCleanup = (phoneCleanup: PhoneCleanupState) => onChange({ ...daily, phoneCleanup })
-
   return (
     <div className="px-4 pt-4">
       <header className="mb-4">
-        <p className="muted text-sm">每日轻打卡 · 每周体测 · 数据仅存本机</p>
+        <p className="muted text-sm">恢复建议 · 饮食打卡 · 每周体测 · 数据仅存本机</p>
         <h1 className="mt-1 text-3xl font-black tracking-tight">日常</h1>
       </header>
 
@@ -198,11 +187,21 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
           </button>
         </div>
         {date !== today ? (
-          <button className="btn btn-ghost mb-3 w-full" onClick={() => setDate(today)}>
+          <button className="btn btn-ghost w-full" onClick={() => setDate(today)}>
             回到今天
           </button>
         ) : null}
+      </section>
 
+      <RecoveryCard
+        date={date}
+        dayKind={kind}
+        healthLogs={daily.healthLogs}
+        onChange={(healthLogs) => onChange({ ...daily, healthLogs })}
+        onToast={onToast}
+      />
+
+      <section className="card mb-3 p-4">
         <div className="kind-toggle mb-3">
           {(['training', 'rest'] as DayKind[]).map((item) => (
             <button
@@ -603,79 +602,6 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
                 </div>
               )
             })}
-          </div>
-        ) : null}
-      </section>
-
-      <section className="card mb-3 p-4">
-        <button className="flex w-full items-center justify-between text-left" onClick={() => setCleanupOpen((open) => !open)}>
-          <div>
-            <div className="font-bold">每月手机减负清单</div>
-            <div className="muted text-xs">
-              {cleanupDays === null ? '尚未完成过一轮' : `距上次完成 ${cleanupDays} 天`}
-              {cleanupNudge ? ' · 可以安排一次清理' : ''}
-            </div>
-          </div>
-          <span className="muted">{cleanupOpen ? '收起' : '展开'}</span>
-        </button>
-
-        {cleanupOpen ? (
-          <div className="mt-3">
-            <p className="muted mb-3 text-xs">
-              这是引导清单，不会自动清理手机。请按提示在 iPhone 设置里手动完成。
-            </p>
-            {cleanupNudge ? (
-              <p className="mb-3 rounded-2xl bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
-                {cleanupDays === null
-                  ? '还没有完成记录。每月做一轮即可，不必每天处理。'
-                  : '距离上次完成已满 30 天，可以按下面 4 步再做一轮。'}
-              </p>
-            ) : null}
-            <div className="space-y-2">
-              {PHONE_CLEANUP_STEPS.map((step, index) => {
-                const on = daily.phoneCleanup.checkedSteps.includes(index)
-                return (
-                  <div key={step.title} className={`cleanup-row ${on ? 'checked' : ''}`}>
-                    <button
-                      className="cleanup-check"
-                      onClick={() => updateCleanup(toggleCleanupStep(daily.phoneCleanup, index, today))}
-                      aria-pressed={on}
-                    >
-                      <span className={`habit-check ${on ? 'on' : ''}`}>{on ? '✓' : ''}</span>
-                      <span className="text-left">
-                        <span className="block font-bold">
-                          {index + 1}. {step.title}
-                        </span>
-                        <span className="muted mt-0.5 block text-xs">{step.hint}</span>
-                      </span>
-                    </button>
-                    <a className="btn cleanup-launch" href={step.actionHref}>
-                      {step.actionLabel}
-                    </a>
-                    {step.helper ? (
-                      <div className="cleanup-helper">
-                        <button
-                          className="cleanup-helper-toggle"
-                          onClick={() => setShortcutHelpOpen((open) => !open)}
-                        >
-                          {shortcutHelpOpen ? '收起快捷指令说明' : '如何创建「手机减负」快捷指令'}
-                        </button>
-                        {shortcutHelpOpen ? <p className="muted mt-1 text-xs">{step.helper}</p> : null}
-                      </div>
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
-            <button
-              className="btn mt-3 w-full"
-              onClick={() => {
-                updateCleanup(resetCleanupRound(daily.phoneCleanup))
-                onToast('已开始新一轮清单')
-              }}
-            >
-              开始新一轮
-            </button>
           </div>
         ) : null}
       </section>

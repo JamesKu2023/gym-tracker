@@ -62,9 +62,15 @@ export interface BodyGoals {
   targetWaistCm: number | null
 }
 
-export interface PhoneCleanupState {
-  lastCompletedDate: string | null
-  checkedSteps: number[]
+export interface HealthLog {
+  date: string
+  sleepHours: number | null
+  restingHr: number | null
+  hrv: number | null
+  steps: number | null
+  activeKcal: number | null
+  mindfulMinutes: number | null
+  energy: number | null
 }
 
 export interface DailyState {
@@ -72,7 +78,7 @@ export interface DailyState {
   dailyLogs: DailyLog[]
   measurements: BodyMeasurement[]
   goals: BodyGoals
-  phoneCleanup: PhoneCleanupState
+  healthLogs: HealthLog[]
 }
 
 export interface ExportPayload {
@@ -83,7 +89,7 @@ export interface ExportPayload {
   dailyLogs?: DailyLog[]
   measurements?: BodyMeasurement[]
   goals?: BodyGoals
-  phoneCleanup?: PhoneCleanupState
+  healthLogs?: HealthLog[]
 }
 
 export interface SessionClock {
@@ -113,7 +119,7 @@ export interface AppData {
   dailyLogs?: DailyLog[]
   measurements?: BodyMeasurement[]
   goals?: BodyGoals
-  phoneCleanup?: PhoneCleanupState
+  healthLogs?: HealthLog[]
 }
 
 export type MetricKind = 'volume' | 'reps'
