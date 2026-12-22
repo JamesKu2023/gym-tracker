@@ -1,4 +1,5 @@
-import type { AppData, RestTimerState, SessionClock, Workout } from '../types'
+import type { AppData, DailyState, RestTimerState, SessionClock, Workout } from '../types'
+import { defaultDailyState, parseDailyState } from './daily'
 
 export const STORAGE_KEY = 'gym-tracker.v1'
 
@@ -9,6 +10,7 @@ const EMPTY: AppData = {
   restTimer: null,
   restMuted: false,
   restEnabled: true,
+  ...defaultDailyState(),
 }
 
 function asClock(value: unknown): SessionClock | null {
@@ -42,11 +44,16 @@ function asRestTimer(value: unknown): RestTimerState | null {
   }
 }
 
+export function dailyFromAppData(data: AppData): DailyState {
+  return parseDailyState(data, true)
+}
+
 export function loadAppData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { ...EMPTY }
+    if (!raw) return { ...EMPTY, ...defaultDailyState() }
     const parsed = JSON.parse(raw) as Partial<AppData>
+    const daily = parseDailyState(parsed, true)
     return {
       workouts: Array.isArray(parsed.workouts) ? parsed.workouts : [],
       draft: parsed.draft ?? null,
@@ -54,14 +61,31 @@ export function loadAppData(): AppData {
       restTimer: asRestTimer(parsed.restTimer),
       restMuted: Boolean(parsed.restMuted),
       restEnabled: parsed.restEnabled !== false,
+      ...daily,
     }
   } catch {
-    return { ...EMPTY }
+    return { ...EMPTY, ...defaultDailyState() }
   }
 }
 
 export function saveAppData(data: AppData): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  const daily = parseDailyState(data, true)
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({
+      workouts: data.workouts,
+      draft: data.draft,
+      sessionClock: data.sessionClock ?? null,
+      restTimer: data.restTimer ?? null,
+      restMuted: Boolean(data.restMuted),
+      restEnabled: data.restEnabled !== false,
+      habits: daily.habits,
+      dailyLogs: daily.dailyLogs,
+      measurements: daily.measurements,
+      goals: daily.goals,
+      phoneCleanup: daily.phoneCleanup,
+    }),
+  )
 }
 
 export function saveWorkouts(

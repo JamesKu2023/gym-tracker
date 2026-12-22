@@ -1,4 +1,13 @@
-import type { Exercise, ExerciseMode, ExportPayload, MuscleGroup, Workout, WorkoutSet } from '../types'
+import type {
+  DailyState,
+  Exercise,
+  ExerciseMode,
+  ExportPayload,
+  MuscleGroup,
+  Workout,
+  WorkoutSet,
+} from '../types'
+import { hasDailyPayload, parseDailyState } from './daily'
 
 const MUSCLE_GROUPS = new Set<MuscleGroup>(['胸', '背', '肩', '腿', '其他'])
 const MODES = new Set<ExerciseMode>(['barbell', 'dumbbell_single', 'machine', 'bodyweight'])
@@ -103,11 +112,20 @@ export function parseImportJson(text: string): ExportPayload {
   if (!Array.isArray(payload.workouts)) {
     throw new ImportError('缺少 workouts 数组')
   }
-  return {
+  const result: ExportPayload = {
     version: 1,
     exportedAt: asString(payload.exportedAt, new Date().toISOString()),
     workouts: payload.workouts.map((workout, index) => parseWorkout(workout, index)),
   }
+  if (hasDailyPayload(payload)) {
+    const daily = parseDailyState(payload, false)
+    if (payload.habits !== undefined) result.habits = daily.habits
+    if (payload.dailyLogs !== undefined) result.dailyLogs = daily.dailyLogs
+    if (payload.measurements !== undefined) result.measurements = daily.measurements
+    if (payload.goals !== undefined) result.goals = daily.goals
+    if (payload.phoneCleanup !== undefined) result.phoneCleanup = daily.phoneCleanup
+  }
+  return result
 }
 
 export function mergeWorkoutsById(
@@ -132,7 +150,11 @@ export function mergeWorkoutsById(
   return { workouts, added, skipped }
 }
 
-export function buildExportPayload(workouts: Workout[], exportedAt = new Date()): ExportPayload {
+export function buildExportPayload(
+  workouts: Workout[],
+  exportedAt = new Date(),
+  daily?: DailyState,
+): ExportPayload {
   const offsetMinutes = -exportedAt.getTimezoneOffset()
   const sign = offsetMinutes >= 0 ? '+' : '-'
   const abs = Math.abs(offsetMinutes)
@@ -140,7 +162,7 @@ export function buildExportPayload(workouts: Workout[], exportedAt = new Date())
   const mm = String(abs % 60).padStart(2, '0')
   const isoLocal = `${exportedAt.getFullYear()}-${String(exportedAt.getMonth() + 1).padStart(2, '0')}-${String(exportedAt.getDate()).padStart(2, '0')}T${String(exportedAt.getHours()).padStart(2, '0')}:${String(exportedAt.getMinutes()).padStart(2, '0')}:${String(exportedAt.getSeconds()).padStart(2, '0')}${sign}${hh}:${mm}`
 
-  return {
+  const payload: ExportPayload = {
     version: 1,
     exportedAt: isoLocal,
     workouts: workouts.map((workout) => ({
@@ -152,6 +174,20 @@ export function buildExportPayload(workouts: Workout[], exportedAt = new Date())
       })),
     })),
   }
+  if (daily) {
+    payload.habits = daily.habits.map((item) => ({ ...item }))
+    payload.dailyLogs = daily.dailyLogs.map((log) => ({
+      ...log,
+      checkedIds: [...log.checkedIds],
+    }))
+    payload.measurements = daily.measurements.map((item) => ({ ...item }))
+    payload.goals = { ...daily.goals }
+    payload.phoneCleanup = {
+      lastCompletedDate: daily.phoneCleanup.lastCompletedDate,
+      checkedSteps: [...daily.phoneCleanup.checkedSteps],
+    }
+  }
+  return payload
 }
 
 export function downloadTextFile(filename: string, content: string, mime: string): void {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Workout } from '../types'
-import { mergeWorkoutsById, parseImportJson } from './importExport'
+import { buildExportPayload, mergeWorkoutsById, parseImportJson } from './importExport'
+import { defaultDailyState } from './daily'
 
 const SAMPLE = `{
   "version": 1,
@@ -76,5 +77,30 @@ describe('JSON import deduplication', () => {
       'w-2026-12-18-chest',
       'w-2026-12-19-back',
     ])
+  })
+
+  it('still accepts older workout-only exports', () => {
+    const payload = parseImportJson(SAMPLE)
+    expect(payload.habits).toBeUndefined()
+    expect(payload.dailyLogs).toBeUndefined()
+    expect(payload.measurements).toBeUndefined()
+  })
+
+  it('round-trips daily checklist, measurements, goals, and cleanup state', () => {
+    const daily = defaultDailyState()
+    daily.dailyLogs = [{ date: '2026-12-22', kind: 'rest', checkedIds: ['habit-water'] }]
+    daily.measurements = [
+      { id: 'm-week-1', date: '2026-12-22', weightKg: 70, waistCm: 80, hipCm: 98, note: '晨起空腹' },
+    ]
+    daily.goals = { targetWeightKg: 68, targetWaistCm: 78 }
+    daily.phoneCleanup = { lastCompletedDate: '2026-12-01', checkedSteps: [0, 1] }
+    const payload = buildExportPayload(parseImportJson(SAMPLE).workouts, new Date('2026-12-22T08:00:00'), daily)
+    const parsed = parseImportJson(JSON.stringify(payload))
+    expect(parsed.workouts).toHaveLength(1)
+    expect(parsed.habits?.some((item) => item.id === 'habit-water')).toBe(true)
+    expect(parsed.dailyLogs?.[0]?.checkedIds).toEqual(['habit-water'])
+    expect(parsed.measurements?.[0]?.hipCm).toBe(98)
+    expect(parsed.goals?.targetWaistCm).toBe(78)
+    expect(parsed.phoneCleanup?.checkedSteps).toEqual([0, 1])
   })
 })

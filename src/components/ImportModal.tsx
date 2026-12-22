@@ -30,7 +30,7 @@ export function ImportModal({ onClose, onImportText }: ImportModalProps) {
           </button>
         </div>
         <p className="muted mb-3 text-sm">
-          支持 version 1 格式。按训练 id 合并，重复导入不会产生重复记录。数据只保存在本机。
+          支持 version 1 格式。训练记录按 id 合并；若文件含日常打卡、体测和清单，也会一并导入。旧版仅含训练的 JSON 仍可导入。数据只保存在本机。
         </p>
         <input
           ref={fileRef}

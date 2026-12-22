@@ -30,10 +30,60 @@ export interface Workout {
   exercises: Exercise[]
 }
 
+export type HabitScope = 'all' | 'training' | 'rest'
+export type DayKind = 'training' | 'rest'
+
+export interface HabitItem {
+  id: string
+  title: string
+  hint: string
+  scope: HabitScope
+  enabled: boolean
+  order: number
+}
+
+export interface DailyLog {
+  date: string
+  kind: DayKind
+  checkedIds: string[]
+}
+
+export interface BodyMeasurement {
+  id: string
+  date: string
+  weightKg: number
+  waistCm: number
+  hipCm: number | null
+  note: string
+}
+
+export interface BodyGoals {
+  targetWeightKg: number | null
+  targetWaistCm: number | null
+}
+
+export interface PhoneCleanupState {
+  lastCompletedDate: string | null
+  checkedSteps: number[]
+}
+
+export interface DailyState {
+  habits: HabitItem[]
+  dailyLogs: DailyLog[]
+  measurements: BodyMeasurement[]
+  goals: BodyGoals
+  phoneCleanup: PhoneCleanupState
+}
+
 export interface ExportPayload {
   version: 1
   exportedAt: string
   workouts: Workout[]
+  habits?: HabitItem[]
+  dailyLogs?: DailyLog[]
+  measurements?: BodyMeasurement[]
+  goals?: BodyGoals
+  phoneCleanup?: PhoneCleanupState
 }
 
 export interface SessionClock {
@@ -59,6 +109,11 @@ export interface AppData {
   restTimer?: RestTimerState | null
   restMuted?: boolean
   restEnabled?: boolean
+  habits?: HabitItem[]
+  dailyLogs?: DailyLog[]
+  measurements?: BodyMeasurement[]
+  goals?: BodyGoals
+  phoneCleanup?: PhoneCleanupState
 }
 
 export type MetricKind = 'volume' | 'reps'
