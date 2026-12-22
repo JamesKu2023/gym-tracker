@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { DailyView } from './components/DailyView'
 import { HistoryView } from './components/HistoryView'
 import { HomeView } from './components/HomeView'
 import { ImportModal } from './components/ImportModal'
@@ -14,13 +15,14 @@ import {
   parseImportJson,
   workoutsToCsv,
 } from './lib/importExport'
+import { mergeDailyImport } from './lib/daily'
 import { durationMinutesFromElapsed } from './lib/rest'
 import { ensureSessionClock, sessionElapsedMs, startSessionClock } from './lib/sessionClock'
-import { loadAppData, saveAppData } from './lib/storage'
+import { dailyFromAppData, loadAppData, saveAppData } from './lib/storage'
 import { createWorkoutFromTemplate } from './lib/templates'
-import type { MuscleGroup, RestTimerState, SessionClock, Workout } from './types'
+import type { DailyState, MuscleGroup, RestTimerState, SessionClock, Workout } from './types'
 
-type Tab = 'home' | 'trends' | 'history'
+type Tab = 'home' | 'daily' | 'trends' | 'history'
 
 function sortWorkouts(workouts: Workout[]): Workout[] {
   return [...workouts].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
@@ -64,6 +66,7 @@ export default function App() {
   })
   const [restEnabled, setRestEnabled] = useState(initial.restEnabled !== false)
   const [restMuted, setRestMuted] = useState(Boolean(initial.restMuted))
+  const [daily, setDaily] = useState<DailyState>(() => dailyFromAppData(initial))
 
   useEffect(() => {
     saveAppData({
@@ -73,8 +76,9 @@ export default function App() {
       restTimer: draft ? restTimer : null,
       restMuted,
       restEnabled,
+      ...daily,
     })
-  }, [workouts, draft, sessionClock, restTimer, restMuted, restEnabled])
+  }, [workouts, draft, sessionClock, restTimer, restMuted, restEnabled, daily])
 
   useEffect(() => {
     if (!toast) return
@@ -115,6 +119,7 @@ export default function App() {
       const payload = parseImportJson(text)
       const merged = mergeWorkoutsById(workouts, payload.workouts)
       setWorkouts(sortWorkouts(merged.workouts))
+      setDaily((current) => mergeDailyImport(current, payload))
       setImportOpen(false)
       showToast(`导入完成：新增 ${merged.added} 条，跳过重复 ${merged.skipped} 条`)
     } catch (error) {
@@ -186,6 +191,9 @@ export default function App() {
               onImport={() => setImportOpen(true)}
             />
           ) : null}
+          {tab === 'daily' ? (
+            <DailyView daily={daily} workouts={workouts} onChange={setDaily} onToast={showToast} />
+          ) : null}
           {tab === 'trends' ? <TrendsView workouts={workouts} /> : null}
           {tab === 'history' ? (
             <HistoryView
@@ -193,7 +201,7 @@ export default function App() {
               onOpen={(workout) => setEditing(structuredClone(workout))}
               onDelete={(id) => setWorkouts((current) => current.filter((workout) => workout.id !== id))}
               onExportJson={() => {
-                const payload = buildExportPayload(workouts)
+                const payload = buildExportPayload(workouts, new Date(), daily)
                 downloadTextFile(
                   `gym-tracker-${payload.exportedAt.slice(0, 10)}.json`,
                   JSON.stringify(payload, null, 2),
@@ -227,6 +235,9 @@ export default function App() {
           <nav className="tabbar">
             <button className={tab === 'home' ? 'active' : ''} onClick={() => setTab('home')}>
               打卡
+            </button>
+            <button className={tab === 'daily' ? 'active' : ''} onClick={() => setTab('daily')}>
+              日常
             </button>
             <button className={tab === 'trends' ? 'active' : ''} onClick={() => setTab('trends')}>
               趋势
