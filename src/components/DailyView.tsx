@@ -38,7 +38,7 @@ import {
   weekConsistency,
 } from '../lib/daily'
 import { formatDisplayDate, shiftIsoDate, todayIsoDate, weekdayLabel } from '../lib/ids'
-import { DualTrendChart } from './Chart'
+import { BodyTrendChart } from './Chart'
 
 interface DailyViewProps {
   daily: DailyState
@@ -83,10 +83,15 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
   const latest = latestMeasurement(daily.measurements)
   const previous = latest ? previousMeasurement(daily.measurements, latest) : null
   const latestWhr = latest ? waistHipRatio(latest.waistCm, latest.hipCm) : null
-  const chartPoints = measurements.map((item) => ({
+  const weightPoints = measurements.map((item) => ({
     date: item.date,
-    primary: item.weightKg,
-    secondary: item.waistCm,
+    value: item.weightKg,
+    label: '体重',
+  }))
+  const waistPoints = measurements.map((item) => ({
+    date: item.date,
+    value: item.waistCm,
+    label: '腰围',
   }))
   const weekLogged = loggedThisWeek(daily.measurements, today)
   const cleanupDays = daysSinceCleanup(daily.phoneCleanup, today)
@@ -286,23 +291,23 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
               {sortedHabits.map((item, index) => (
                 <div key={item.id} className="rounded-2xl bg-black/20 p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="font-bold">{item.title}</div>
                       <div className="muted text-xs">
                         {SCOPE_LABELS[item.scope]}
                         {item.enabled ? '' : ' · 已停用'}
                       </div>
                     </div>
-                    <div className="flex gap-1">
+                    <div className="flex shrink-0 gap-1">
                       <button
-                        className="btn px-2 py-1 text-xs"
+                        className="btn shrink-0 whitespace-nowrap px-2 py-1 text-xs"
                         disabled={index === 0}
                         onClick={() => saveHabits(reorderHabits(daily.habits, item.id, -1))}
                       >
                         上移
                       </button>
                       <button
-                        className="btn px-2 py-1 text-xs"
+                        className="btn shrink-0 whitespace-nowrap px-2 py-1 text-xs"
                         disabled={index === sortedHabits.length - 1}
                         onClick={() => saveHabits(reorderHabits(daily.habits, item.id, 1))}
                       >
@@ -430,13 +435,23 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
           </div>
         ) : null}
 
-        <div className="mt-3">
-          <DualTrendChart
-            points={chartPoints}
-            primaryLabel="体重 kg"
-            secondaryLabel="腰围 cm"
-            emptyText="暂无体测数据，保存一次后会显示在这里"
-          />
+        <div className="mt-3 space-y-3">
+          <div>
+            <div className="muted mb-1 text-xs">体重趋势 kg</div>
+            <BodyTrendChart
+              points={weightPoints}
+              unit="kg"
+              emptyText="暂无体测数据，保存一次后会显示在这里"
+            />
+          </div>
+          <div>
+            <div className="muted mb-1 text-xs">腰围趋势 cm</div>
+            <BodyTrendChart
+              points={waistPoints}
+              unit="cm"
+              emptyText="暂无体测数据，保存一次后会显示在这里"
+            />
+          </div>
         </div>
 
         <div className="mt-3 grid gap-2">
