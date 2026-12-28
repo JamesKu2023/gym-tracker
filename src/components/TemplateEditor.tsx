@@ -30,7 +30,7 @@ export function TemplateEditor({ templates, onChange, onClose }: TemplateEditorP
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(event) => event.stopPropagation()}>
+      <div className="modal template-editor" onClick={(event) => event.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-lg font-black">编辑计划模板</h2>
           <button className="btn btn-ghost" onClick={onClose}>
@@ -50,7 +50,7 @@ export function TemplateEditor({ templates, onChange, onClose }: TemplateEditorP
           ))}
         </div>
 
-        <div className="space-y-2">
+        <div className="template-editor-body space-y-2">
           {plan.map((exercise, index) => (
             <div key={`${exercise.name}-${index}`} className="rounded-2xl bg-black/20 p-3">
               <div className="font-black">{exercise.name}</div>
@@ -104,21 +104,23 @@ export function TemplateEditor({ templates, onChange, onClose }: TemplateEditorP
           ))}
         </div>
 
-        <button
-          className="btn btn-primary mt-3 w-full"
-          onClick={() => {
-            setReplaceIndex(null)
-            setPickerOpen(true)
-          }}
-        >
-          从动作库添加
-        </button>
-        <button
-          className="btn mt-2 w-full"
-          onClick={() => onChange({ ...templates, [group]: defaultTemplates()[group] })}
-        >
-          恢复本组默认模板
-        </button>
+        <div className="template-editor-footer">
+          <button
+            className="btn btn-primary w-full"
+            onClick={() => {
+              setReplaceIndex(null)
+              setPickerOpen(true)
+            }}
+          >
+            从动作库添加
+          </button>
+          <button
+            className="btn mt-2 w-full"
+            onClick={() => onChange({ ...templates, [group]: defaultTemplates()[group] })}
+          >
+            恢复本组默认模板
+          </button>
+        </div>
 
         {pickerOpen ? (
           <ExercisePicker
