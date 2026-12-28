@@ -1,4 +1,5 @@
 import type { AppData, DailyState, PlanTemplates, RestTimerState, SessionClock, Workout } from '../types'
+import { parseRestAudioMode } from './audio'
 import { defaultDailyState, parseDailyState } from './daily'
 import { defaultTemplates, parseTemplates } from './templates'
 
@@ -11,6 +12,8 @@ const EMPTY: AppData = {
   restTimer: null,
   restMuted: false,
   restEnabled: true,
+  restAudioMode: 'voice',
+  wakeLockEnabled: true,
   ...defaultDailyState(),
   templates: defaultTemplates(),
 }
@@ -43,6 +46,13 @@ function asRestTimer(value: unknown): RestTimerState | null {
     startedAt,
     endsAt,
     alerted: Boolean(item.alerted),
+    warnedTen: Boolean(item.warnedTen),
+    nextSetNumber:
+      item.nextSetNumber === null || item.nextSetNumber === undefined
+        ? null
+        : Number.isFinite(Number(item.nextSetNumber))
+          ? Number(item.nextSetNumber)
+          : null,
   }
 }
 
@@ -67,6 +77,8 @@ export function loadAppData(): AppData {
       restTimer: asRestTimer(parsed.restTimer),
       restMuted: Boolean(parsed.restMuted),
       restEnabled: parsed.restEnabled !== false,
+      restAudioMode: parseRestAudioMode(parsed.restAudioMode, Boolean(parsed.restMuted)),
+      wakeLockEnabled: parsed.wakeLockEnabled !== false,
       ...daily,
       templates: parseTemplates(parsed.templates),
     }
@@ -84,8 +96,10 @@ export function saveAppData(data: AppData): void {
       draft: data.draft,
       sessionClock: data.sessionClock ?? null,
       restTimer: data.restTimer ?? null,
-      restMuted: Boolean(data.restMuted),
+      restMuted: data.restAudioMode === 'mute' || Boolean(data.restMuted),
       restEnabled: data.restEnabled !== false,
+      restAudioMode: parseRestAudioMode(data.restAudioMode, Boolean(data.restMuted)),
+      wakeLockEnabled: data.wakeLockEnabled !== false,
       habits: daily.habits,
       dailyLogs: daily.dailyLogs,
       measurements: daily.measurements,

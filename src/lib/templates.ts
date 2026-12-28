@@ -12,28 +12,28 @@ export const PLAN_HINT =
 
 export const TEMPLATES: PlanTemplates = {
   胸: [
-    { name: '杠铃卧推', equipment: '', mode: 'barbell', restSeconds: 180, setCount: 4, rir: 2 },
+    { name: '杠铃卧推', equipment: '', mode: 'barbell', restSeconds: 150, setCount: 4, rir: 2 },
     { name: '上斜哑铃卧推', equipment: '', mode: 'dumbbell_single', restSeconds: 120, setCount: 3, rir: 2 },
-    { name: '龙门架夹胸', equipment: '', mode: 'machine', restSeconds: 75, setCount: 3, rir: 2 },
-    { name: '蝴蝶机夹胸', equipment: '', mode: 'machine', restSeconds: 75, setCount: 3, rir: 2 },
+    { name: '龙门架夹胸', equipment: '', mode: 'machine', restSeconds: 60, setCount: 3, rir: 2 },
+    { name: '蝴蝶机夹胸', equipment: '', mode: 'machine', restSeconds: 60, setCount: 3, rir: 2 },
   ],
   背: [
-    { name: '自重引体向上', equipment: '', mode: 'bodyweight', restSeconds: 180, setCount: 4, rir: 2 },
-    { name: '杠铃划船', equipment: '', mode: 'barbell', restSeconds: 180, setCount: 3, rir: 2 },
-    { name: '高位下拉', equipment: '', mode: 'machine', restSeconds: 120, setCount: 3, rir: 2 },
-    { name: '反向蝴蝶机', equipment: '', mode: 'machine', restSeconds: 75, setCount: 3, rir: 2 },
+    { name: '自重引体向上', equipment: '', mode: 'bodyweight', restSeconds: 150, setCount: 4, rir: 2 },
+    { name: '杠铃划船', equipment: '', mode: 'barbell', restSeconds: 150, setCount: 3, rir: 2 },
+    { name: '高位下拉', equipment: '', mode: 'machine', restSeconds: 90, setCount: 3, rir: 2 },
+    { name: '反向蝴蝶机', equipment: '', mode: 'machine', restSeconds: 60, setCount: 3, rir: 2 },
   ],
   腿: [
     { name: '杠铃深蹲', equipment: '', mode: 'barbell', restSeconds: 180, setCount: 4, rir: 2 },
-    { name: '倒蹬腿举', equipment: '', mode: 'machine', restSeconds: 120, setCount: 3, rir: 2 },
+    { name: '倒蹬腿举', equipment: '', mode: 'machine', restSeconds: 180, setCount: 3, rir: 2 },
     { name: '坐姿腿弯举', equipment: '', mode: 'machine', restSeconds: 90, setCount: 3, rir: 2 },
-    { name: '站姿提踵', equipment: '', mode: 'machine', restSeconds: 75, setCount: 3, rir: 2 },
+    { name: '站姿提踵', equipment: '', mode: 'machine', restSeconds: 60, setCount: 3, rir: 2 },
   ],
   肩: [
     { name: '哑铃推举', equipment: '', mode: 'dumbbell_single', restSeconds: 120, setCount: 4, rir: 2 },
-    { name: '哑铃侧平举', equipment: '', mode: 'dumbbell_single', restSeconds: 75, setCount: 3, rir: 2 },
+    { name: '哑铃侧平举', equipment: '', mode: 'dumbbell_single', restSeconds: 60, setCount: 3, rir: 2 },
     { name: '绳索面拉', equipment: '', mode: 'machine', restSeconds: 75, setCount: 3, rir: 2 },
-    { name: '俯身反向飞鸟', equipment: '', mode: 'dumbbell_single', restSeconds: 75, setCount: 3, rir: 2 },
+    { name: '俯身反向飞鸟', equipment: '', mode: 'dumbbell_single', restSeconds: 60, setCount: 3, rir: 2 },
   ],
 }
 

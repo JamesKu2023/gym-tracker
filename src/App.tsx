@@ -6,7 +6,7 @@ import { ImportModal, type ImportMode } from './components/ImportModal'
 import { TemplateEditor } from './components/TemplateEditor'
 import { TrendsView } from './components/TrendsView'
 import { WorkoutView } from './components/WorkoutView'
-import { unlockRestAudio } from './lib/audio'
+import { parseRestAudioMode, unlockRestAudio } from './lib/audio'
 import { exerciseKey, findPreviousExercise } from './lib/compare'
 import {
   buildExportPayload,
@@ -22,7 +22,7 @@ import { durationMinutesFromElapsed } from './lib/rest'
 import { ensureSessionClock, sessionElapsedMs, startSessionClock } from './lib/sessionClock'
 import { dailyFromAppData, loadAppData, saveAppData, templatesFromAppData } from './lib/storage'
 import { createWorkoutFromTemplate } from './lib/templates'
-import type { DailyState, MuscleGroup, PlanTemplates, RestTimerState, SessionClock, Workout } from './types'
+import type { DailyState, MuscleGroup, PlanTemplates, RestAudioMode, RestTimerState, SessionClock, Workout } from './types'
 
 type Tab = 'home' | 'daily' | 'trends' | 'history'
 
@@ -69,7 +69,10 @@ export default function App() {
     return initial.restTimer.workoutId === initial.draft.id ? initial.restTimer : null
   })
   const [restEnabled, setRestEnabled] = useState(initial.restEnabled !== false)
-  const [restMuted, setRestMuted] = useState(Boolean(initial.restMuted))
+  const [restAudioMode, setRestAudioMode] = useState<RestAudioMode>(() =>
+    parseRestAudioMode(initial.restAudioMode, Boolean(initial.restMuted)),
+  )
+  const [wakeLockEnabled, setWakeLockEnabled] = useState(initial.wakeLockEnabled !== false)
   const [daily, setDaily] = useState<DailyState>(() => dailyFromAppData(initial))
 
   useEffect(() => {
@@ -78,12 +81,14 @@ export default function App() {
       draft,
       sessionClock: draft ? sessionClock : null,
       restTimer: draft ? restTimer : null,
-      restMuted,
+      restMuted: restAudioMode === 'mute',
       restEnabled,
+      restAudioMode,
+      wakeLockEnabled,
       ...daily,
       templates,
     })
-  }, [workouts, draft, sessionClock, restTimer, restMuted, restEnabled, daily, templates])
+  }, [workouts, draft, sessionClock, restTimer, restAudioMode, restEnabled, wakeLockEnabled, daily, templates])
 
   useEffect(() => {
     if (!toast) return
@@ -96,6 +101,7 @@ export default function App() {
   const startWorkout = (group: Exclude<MuscleGroup, '其他'>) => {
     if (draft && !window.confirm('已有进行中的训练，开始新训练会覆盖当前草稿。继续？')) return
     unlockRestAudio()
+    setWakeLockEnabled(true)
     const latest = new Map<string, (typeof workouts)[number]['exercises'][number]>()
     const probe = createWorkoutFromTemplate(group, new Map(), exerciseKey, templates)
     for (const exercise of probe.exercises) {
@@ -157,7 +163,8 @@ export default function App() {
           workout={activeWorkout}
           history={workouts}
           restEnabled={restEnabled}
-          restMuted={restMuted}
+          restAudioMode={restAudioMode}
+          wakeLockEnabled={wakeLockEnabled}
           sessionClock={editing ? null : sessionClock}
           restTimer={editing ? null : restTimer}
           editing={Boolean(editing)}
@@ -167,7 +174,8 @@ export default function App() {
           }}
           onSessionClockChange={setSessionClock}
           onRestTimerChange={setRestTimer}
-          onRestMutedChange={setRestMuted}
+          onRestAudioModeChange={setRestAudioMode}
+          onWakeLockEnabledChange={setWakeLockEnabled}
           onEnsureSessionClock={() => {
             if (!draft) return
             setSessionClock((current) => ensureSessionClock(current, draft.id))

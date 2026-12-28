@@ -161,6 +161,16 @@ button {
   background: linear-gradient(90deg, #f59e0b, #fbbf24);
 }
 
+.coach-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.coach-toolbar .btn {
+  flex: 1 1 96px;
+}
+
 .rest-controls,
 .rest-presets {
   display: flex;

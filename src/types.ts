@@ -4,6 +4,16 @@ export type ExerciseLibraryGroup = '胸' | '背' | '腿' | '肩' | '手臂' | '�
 
 export type ExerciseMode = 'barbell' | 'dumbbell_single' | 'machine' | 'bodyweight'
 
+export type RestTierId =
+  | 'lower_heavy'
+  | 'upper_compound'
+  | 'machine_medium'
+  | 'isolation'
+  | 'cardio'
+  | 'fallback'
+
+export type RestAudioMode = 'voice' | 'beep' | 'mute'
+
 export interface WorkoutSet {
   weightKg: number
   reps: number
@@ -122,6 +132,8 @@ export interface RestTimerState {
   startedAt: number
   endsAt: number
   alerted: boolean
+  warnedTen: boolean
+  nextSetNumber: number | null
 }
 
 export interface AppData {
@@ -131,6 +143,8 @@ export interface AppData {
   restTimer?: RestTimerState | null
   restMuted?: boolean
   restEnabled?: boolean
+  restAudioMode?: RestAudioMode
+  wakeLockEnabled?: boolean
   habits?: HabitItem[]
   dailyLogs?: DailyLog[]
   measurements?: BodyMeasurement[]

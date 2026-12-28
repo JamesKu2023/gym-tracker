@@ -49,4 +49,11 @@ describe('exercise library', () => {
     expect(findLibraryExercise('腿举')?.name).toBe('倒蹬腿举')
     expect(findLibraryExercise('蝴蝶机')?.name).toBe('蝴蝶机夹胸')
   })
+
+  it('stores a dedicated rest tier on every library movement', () => {
+    expect(EXERCISE_LIBRARY).toHaveLength(69)
+    expect(EXERCISE_LIBRARY.every((item) => item.restSeconds > 0 && item.restLabel.length > 0)).toBe(true)
+    expect(EXERCISE_LIBRARY.find((item) => item.name === '杠铃深蹲')?.restSeconds).toBe(180)
+    expect(EXERCISE_LIBRARY.find((item) => item.name === '蝴蝶机夹胸')?.restSeconds).toBe(60)
+  })
 })

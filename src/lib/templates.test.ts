@@ -23,7 +23,7 @@ describe('default fat-loss templates', () => {
     const created = createExercise(TEMPLATES.胸[0]!)
     expect(created.sets).toHaveLength(4)
     expect(created.sets.every((set) => set.rir === 2 && !set.completed)).toBe(true)
-    expect(created.restSeconds).toBe(180)
+    expect(created.restSeconds).toBe(150)
 
     const previous = {
       ...created,

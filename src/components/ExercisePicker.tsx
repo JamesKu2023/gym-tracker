@@ -67,7 +67,7 @@ export function ExercisePicker({
                 <span>
                   <span className="block font-black">{exercise.name}</span>
                   <span className="muted mt-0.5 block text-xs">
-                    {exercise.group} · 推荐休息 {exercise.restSeconds} 秒
+                    {exercise.group} · 建议休 {exercise.restSeconds}s · {exercise.restLabel}
                   </span>
                 </span>
                 <span className="btn btn-primary px-3 py-2 text-sm">{confirmLabel}</span>
