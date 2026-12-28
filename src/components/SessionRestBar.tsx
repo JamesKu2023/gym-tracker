@@ -17,6 +17,7 @@ interface SessionRestBarProps {
   restAudioMode: RestAudioMode
   wakeLockEnabled: boolean
   wakeLockActive: boolean
+  completeHint: string
   editing: boolean
   onTogglePause: () => void
   onAdjustRest: (deltaSeconds: number) => void
@@ -34,6 +35,7 @@ export function SessionRestBar({
   restAudioMode,
   wakeLockEnabled,
   wakeLockActive,
+  completeHint,
   editing,
   onTogglePause,
   onAdjustRest,
@@ -69,18 +71,17 @@ export function SessionRestBar({
           {restAudioModeLabel(restAudioMode)}
         </button>
         <button className="btn btn-primary px-3 py-2 text-sm" onClick={onPreviewCue}>
-          试听提醒
+          试听
         </button>
         <button
           className={`btn px-3 py-2 text-sm ${wakeLockEnabled ? 'btn-primary' : ''}`}
           onClick={onToggleWakeLock}
         >
-          {wakeLockEnabled ? (wakeLockActive ? '防息屏开' : '防息屏') : '防息屏关'}
+          {wakeLockEnabled ? (wakeLockActive ? '常亮开' : '常亮') : '常亮关'}
         </button>
       </div>
-      <p className="muted text-xs">
-        手机放器械旁保持屏幕常亮即可准时发声提醒。彻底锁屏时 iOS 会暂停网页计时器。
-      </p>
+      <p className="muted coach-hint">屏幕常亮可准时提醒；彻底锁屏时 iOS 会暂停网页计时。</p>
+      {completeHint ? <div className="complete-hint">{completeHint}</div> : null}
 
       {restTimer ? (
         <div className={`rest-panel ${done ? 'rest-panel-done' : ''}`}>

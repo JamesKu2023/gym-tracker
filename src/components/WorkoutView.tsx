@@ -135,6 +135,7 @@ export function WorkoutView({
 }: WorkoutViewProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [wakeHeld, setWakeHeld] = useState(false)
+  const [completeHint, setCompleteHint] = useState('')
   const now = useNow()
   const sessionBadge = sessionProgress(history, workout)
   const totalVolume = workoutVolume(workout)
@@ -163,6 +164,12 @@ export function WorkoutView({
       void releaseScreenWakeLock()
     }
   }, [wakeLockEnabled, editing, workout.id])
+
+  useEffect(() => {
+    if (!completeHint) return
+    const timer = window.setTimeout(() => setCompleteHint(''), 3200)
+    return () => window.clearTimeout(timer)
+  }, [completeHint])
 
   useEffect(() => {
     if (!activeRest) return
@@ -206,8 +213,10 @@ export function WorkoutView({
     if (nextSetNumber == null) {
       playCoachCue('complete', restAudioMode, exerciseCompleteSpeech())
       onRestTimerChange(null)
+      setCompleteHint(`${exercise.name} 全部完成！`)
       return
     }
+    setCompleteHint('')
     if (!restEnabled) return
     const durationSeconds = resolveRestSeconds(exercise)
     const startedAt = Date.now()
@@ -281,6 +290,7 @@ export function WorkoutView({
           restAudioMode={restAudioMode}
           wakeLockEnabled={wakeLockEnabled}
           wakeLockActive={wakeHeld}
+          completeHint={completeHint}
           editing={editing}
           onTogglePause={() => {
             unlockRestAudio()

@@ -124,8 +124,8 @@ export function cycleRestAudioMode(mode: RestAudioMode): RestAudioMode {
 }
 
 export function restAudioModeLabel(mode: RestAudioMode): string {
-  if (mode === 'voice') return '提示音+语音'
-  if (mode === 'beep') return '仅提示音'
+  if (mode === 'voice') return '语音'
+  if (mode === 'beep') return '提示音'
   return '静音'
 }
 
