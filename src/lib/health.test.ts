@@ -51,6 +51,12 @@ describe('health snapshot import', () => {
             stepCount: 9000,
             bodyMass: 70.2,
             vo2max: 38.5,
+            respiratoryRate: 14.5,
+            deep: 88,
+            rem: 100,
+            awake: 18,
+            spo2: 0.97,
+            exerciseMin: 40,
           },
         ],
       }),
@@ -62,6 +68,12 @@ describe('health snapshot import', () => {
     expect(logs[0]?.steps).toBe(9000)
     expect(logs[0]?.morningWeightKg).toBe(70.2)
     expect(logs[0]?.vo2Max).toBe(38.5)
+    expect(logs[0]?.respiratoryRate).toBe(14.5)
+    expect(logs[0]?.deepSleepMinutes).toBe(88)
+    expect(logs[0]?.remSleepMinutes).toBe(100)
+    expect(logs[0]?.awakeMinutes).toBe(18)
+    expect(logs[0]?.spo2).toBe(97)
+    expect(logs[0]?.exerciseMinutes).toBe(40)
   })
 })
 
