@@ -25,12 +25,12 @@ export function ShortcutsGuide({ onToast }: ShortcutsGuideProps) {
 
   return (
     <div className="mt-3 rounded-2xl bg-black/20 p-3">
-      <button className="flex w-full items-center justify-between gap-2 text-left" onClick={() => setOpen((value) => !value)}>
-        <span>
+      <button className="flex w-full items-start justify-between gap-2 text-left" onClick={() => setOpen((value) => !value)}>
+        <span className="min-w-0 flex-1">
           <span className="block font-bold">苹果健康自动同步配置指南（iPhone 快捷指令）</span>
           <span className="muted mt-0.5 block text-xs">5 步配好后，可每天早上自动写入本机，无需手动导入。</span>
         </span>
-        <span className="muted text-sm">{open ? '收起' : '展开'}</span>
+        <span className="muted shrink-0 whitespace-nowrap text-sm">{open ? '收起' : '展开'}</span>
       </button>
 
       {open ? (
@@ -45,8 +45,10 @@ export function ShortcutsGuide({ onToast }: ShortcutsGuideProps) {
               添加「文本」动作，按模板拼接同步链接：
               <span className="mt-1 block break-all rounded-xl bg-black/30 p-2 text-xs">{HEALTH_SYNC_LINK_TEMPLATE}</span>
               把省略号换成上一步得到的数值。睡眠可填小时或分钟，大于 24 会自动按分钟换算。也可附加
-              <span className="whitespace-nowrap"> &date=YYYY-MM-DD</span>、<span className="whitespace-nowrap"> &deep=深睡分钟</span>、
-              <span className="whitespace-nowrap"> &weight=体重kg</span>。
+              {' '}
+              <span className="break-all">&date=YYYY-MM-DD</span>、
+              <span className="break-all">&deep=深睡分钟</span>、
+              <span className="break-all">&weight=体重kg</span>。
             </li>
             <li>添加「打开 URL」，填入上一步拼好的链接。运行一次后，页面应提示「已同步 YYYY-MM-DD 苹果健康数据」。</li>
             <li>

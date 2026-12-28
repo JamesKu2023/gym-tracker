@@ -124,7 +124,7 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
 
       <p className="muted mb-3 text-xs">{guidance.note}</p>
       <p className="muted mb-3 text-xs">
-        iOS 网页版受系统限制，无法直接读取 Apple HealthKit。可通过导入同步快照 JSON 一键更新，合并时不会改动已有训练记录。
+        iOS 网页版受系统限制，无法直接读取 Apple HealthKit。可用下方快捷指令打开同步链接，或导入同步快照 JSON。合并时不会改动已有训练记录。
       </p>
 
       <div className="mb-3 grid grid-cols-2 gap-2">
