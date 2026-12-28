@@ -1,5 +1,7 @@
 export type MuscleGroup = '胸' | '背' | '肩' | '腿' | '其他'
 
+export type ExerciseLibraryGroup = '胸' | '背' | '腿' | '肩' | '手臂' | '核心' | '有氧'
+
 export type ExerciseMode = 'barbell' | 'dumbbell_single' | 'machine' | 'bodyweight'
 
 export interface WorkoutSet {
@@ -71,7 +73,20 @@ export interface HealthLog {
   activeKcal: number | null
   mindfulMinutes: number | null
   energy: number | null
+  morningWeightKg: number | null
+  vo2Max: number | null
 }
+
+export interface PlanExercise {
+  name: string
+  equipment: string
+  mode: ExerciseMode
+  restSeconds?: number
+  setCount?: number
+  rir?: number
+}
+
+export type PlanTemplates = Record<Exclude<MuscleGroup, '其他'>, PlanExercise[]>
 
 export interface DailyState {
   habits: HabitItem[]
@@ -90,6 +105,7 @@ export interface ExportPayload {
   measurements?: BodyMeasurement[]
   goals?: BodyGoals
   healthLogs?: HealthLog[]
+  templates?: PlanTemplates
 }
 
 export interface SessionClock {
@@ -120,6 +136,7 @@ export interface AppData {
   measurements?: BodyMeasurement[]
   goals?: BodyGoals
   healthLogs?: HealthLog[]
+  templates?: PlanTemplates
 }
 
 export type MetricKind = 'volume' | 'reps'
@@ -138,6 +155,10 @@ export interface ProgressBadge {
 }
 
 export const MUSCLE_GROUPS: MuscleGroup[] = ['胸', '背', '肩', '腿', '其他']
+
+export const LIBRARY_GROUPS: ExerciseLibraryGroup[] = ['胸', '背', '腿', '肩', '手臂', '核心', '有氧']
+
+export const PLAN_GROUPS: Exclude<MuscleGroup, '其他'>[] = ['胸', '背', '腿', '肩']
 
 export const MODE_LABELS: Record<ExerciseMode, string> = {
   barbell: '杠铃',

@@ -1,5 +1,6 @@
-import type { AppData, DailyState, RestTimerState, SessionClock, Workout } from '../types'
+import type { AppData, DailyState, PlanTemplates, RestTimerState, SessionClock, Workout } from '../types'
 import { defaultDailyState, parseDailyState } from './daily'
+import { defaultTemplates, parseTemplates } from './templates'
 
 export const STORAGE_KEY = 'gym-tracker.v1'
 
@@ -11,6 +12,7 @@ const EMPTY: AppData = {
   restMuted: false,
   restEnabled: true,
   ...defaultDailyState(),
+  templates: defaultTemplates(),
 }
 
 function asClock(value: unknown): SessionClock | null {
@@ -48,10 +50,14 @@ export function dailyFromAppData(data: AppData): DailyState {
   return parseDailyState(data, true)
 }
 
+export function templatesFromAppData(data: AppData): PlanTemplates {
+  return parseTemplates(data.templates)
+}
+
 export function loadAppData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { ...EMPTY, ...defaultDailyState() }
+    if (!raw) return { ...EMPTY, ...defaultDailyState(), templates: defaultTemplates() }
     const parsed = JSON.parse(raw) as Partial<AppData>
     const daily = parseDailyState(parsed, true)
     return {
@@ -62,9 +68,10 @@ export function loadAppData(): AppData {
       restMuted: Boolean(parsed.restMuted),
       restEnabled: parsed.restEnabled !== false,
       ...daily,
+      templates: parseTemplates(parsed.templates),
     }
   } catch {
-    return { ...EMPTY, ...defaultDailyState() }
+    return { ...EMPTY, ...defaultDailyState(), templates: defaultTemplates() }
   }
 }
 
@@ -84,6 +91,7 @@ export function saveAppData(data: AppData): void {
       measurements: daily.measurements,
       goals: daily.goals,
       healthLogs: daily.healthLogs,
+      templates: parseTemplates(data.templates),
     }),
   )
 }

@@ -20,6 +20,8 @@ import {
   resolveRestSeconds,
 } from '../lib/rest'
 import { emptySet } from '../lib/templates'
+import type { LibraryExercise } from '../lib/exercises'
+import { ExercisePicker } from './ExercisePicker'
 import {
   exerciseCompletedReps,
   exerciseMetric,
@@ -113,7 +115,7 @@ export function WorkoutView({
   onEnsureSessionClock,
   editing = false,
 }: WorkoutViewProps) {
-  const [customName, setCustomName] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
   const now = useNow()
   const sessionBadge = sessionProgress(history, workout)
   const totalVolume = workoutVolume(workout)
@@ -165,19 +167,32 @@ export function WorkoutView({
     })
   }
 
-  const addCustom = () => {
-    const name = customName.trim()
-    if (!name) return
+  const addExercise = (exercise: {
+    name: string
+    equipment: string
+    mode: Exercise['mode']
+    restSeconds?: number
+  }) => {
     const next = cloneWorkout(workout)
     next.exercises.push({
       id: uid('ex'),
-      name,
-      equipment: '',
-      mode: 'machine',
+      name: exercise.name,
+      equipment: exercise.equipment,
+      mode: exercise.mode,
       sets: [emptySet(), emptySet(), emptySet()],
+      ...(exercise.restSeconds ? { restSeconds: exercise.restSeconds } : {}),
     })
     onChange(next)
-    setCustomName('')
+    setPickerOpen(false)
+  }
+
+  const addFromLibrary = (exercise: LibraryExercise) => {
+    addExercise({
+      name: exercise.name,
+      equipment: exercise.equipment,
+      mode: exercise.mode,
+      restSeconds: exercise.restSeconds,
+    })
   }
 
   return (
@@ -301,13 +316,14 @@ export function WorkoutView({
             />
           </label>
         </div>
+        <p className="muted mt-3 text-xs">正式组建议保留余力 RIR 2–3，不盲目力竭。末尾可选 15–20 分钟坡度快走。</p>
         <label className="mt-3 block text-sm">
           <span className="muted mb-1 block">有氧备注</span>
           <input
             type="text"
             value={workout.cardioNote}
             onChange={(event) => update({ cardioNote: event.target.value })}
-            placeholder="例如 快走20分钟"
+            placeholder="例如 坡度快走 15–20 分钟"
           />
         </label>
         <label className="mt-3 block text-sm">
@@ -339,19 +355,22 @@ export function WorkoutView({
       ))}
 
       <section className="card mb-3 p-4">
-        <div className="mb-2 font-bold">添加自定义动作</div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={customName}
-            onChange={(event) => setCustomName(event.target.value)}
-            placeholder="动作名称"
-          />
-          <button className="btn btn-primary shrink-0" onClick={addCustom}>
-            添加
-          </button>
-        </div>
+        <div className="mb-2 font-bold">添加动作</div>
+        <p className="muted mb-3 text-sm">从常见动作库搜索或按肌群点选，不必每次手打名称。</p>
+        <button className="btn btn-primary w-full py-3" onClick={() => setPickerOpen(true)}>
+          搜索 / 选择常见动作
+        </button>
       </section>
+
+      {pickerOpen ? (
+        <ExercisePicker
+          title="添加动作"
+          confirmLabel="加入训练"
+          onClose={() => setPickerOpen(false)}
+          onPick={addFromLibrary}
+          onCustom={(name) => addExercise({ name, equipment: '', mode: 'machine' })}
+        />
+      ) : null}
 
       <div className="fixed right-0 bottom-0 left-0 z-20 px-4 pb-[calc(10px+var(--safe-bottom))]">
         <div className="card flex items-center justify-between gap-3 px-4 py-3">
@@ -474,36 +493,39 @@ function ExerciseCard({
       </div>
 
       {exercise.sets.map((set, index) => (
-        <div key={index} className="mb-3 rounded-2xl border border-white/5 p-3">
+        <div key={index} className={`set-row mb-3 ${set.completed ? 'set-row-done' : 'set-row-todo'}`}>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="font-bold">第 {index + 1} 组</div>
-            <div className="flex gap-2">
-              {index > 0 ? (
-                <button
-                  className="btn btn-ghost px-3 py-2 text-sm"
-                  onClick={() => {
-                    const previousSet = exercise.sets[index - 1]
-                    if (!previousSet) return
-                    onBump(index, {
-                      weightKg: previousSet.weightKg,
-                      reps: previousSet.reps,
-                    })
-                  }}
-                >
-                  复制上组
-                </button>
-              ) : null}
+            <div className="font-black">
+              第 {index + 1} 组
+              <span className={`set-status ${set.completed ? 'done' : 'todo'}`}>
+                {set.completed ? '已完成' : '未完成'}
+              </span>
+            </div>
+            {index > 0 ? (
               <button
-                className={`btn ${set.completed ? 'btn-primary' : 'btn-ghost'}`}
+                className="btn btn-ghost px-3 py-2 text-sm"
                 onClick={() => {
-                  onBump(index, { completed: !set.completed })
-                  if (!set.completed) onCompleted()
+                  const previousSet = exercise.sets[index - 1]
+                  if (!previousSet) return
+                  onBump(index, {
+                    weightKg: previousSet.weightKg,
+                    reps: previousSet.reps,
+                  })
                 }}
               >
-                {set.completed ? '已完成' : '打勾'}
+                复制上组
               </button>
-            </div>
+            ) : null}
           </div>
+          <button
+            className={`set-check-btn ${set.completed ? 'done' : 'todo'}`}
+            onClick={() => {
+              onBump(index, { completed: !set.completed })
+              if (!set.completed) onCompleted()
+            }}
+          >
+            {set.completed ? '已完成 ✓' : '未完成 · 点此打勾'}
+          </button>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <div className="muted mb-1 text-xs">

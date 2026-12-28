@@ -38,6 +38,31 @@ describe('health snapshot import', () => {
     expect(merged[0]?.sleepHours).toBe(7.2)
     expect(merged[0]?.hrv).toBe(48)
   })
+
+  it('accepts Apple Health alias fields and keeps morning weight / VO2 max', () => {
+    const logs = parseHealthImportJson(
+      JSON.stringify({
+        healthLogs: [
+          {
+            date: '2026-12-22T08:00:00',
+            sleep: 7.1,
+            restingHeartRate: 54,
+            heartRateVariability: 46,
+            stepCount: 9000,
+            bodyMass: 70.2,
+            vo2max: 38.5,
+          },
+        ],
+      }),
+    )
+    expect(logs).toHaveLength(1)
+    expect(logs[0]?.sleepHours).toBe(7.1)
+    expect(logs[0]?.restingHr).toBe(54)
+    expect(logs[0]?.hrv).toBe(46)
+    expect(logs[0]?.steps).toBe(9000)
+    expect(logs[0]?.morningWeightKg).toBe(70.2)
+    expect(logs[0]?.vo2Max).toBe(38.5)
+  })
 })
 
 describe('7-day recovery guidance', () => {
@@ -47,6 +72,7 @@ describe('7-day recovery guidance', () => {
     expect(guidance.statusLabel).toBe('恢复偏低')
     expect(guidance.note).toContain('近 7 日趋势')
     expect(guidance.training).toContain('20%')
+    expect(guidance.training).toContain('RIR 2–3')
     expect(guidance.diet).toContain('训练日')
     expect(guidance.diet).toContain('肌酸')
     expect(guidance.evening).toContain('呼吸')
@@ -70,5 +96,21 @@ describe('7-day recovery guidance', () => {
     expect(guidance.training).toContain('渐进超负荷')
     expect(guidance.diet).toContain('休息日')
     expect(guidance.diet).toContain('偏低碳水')
+  })
+
+  it('asks to keep RIR 2-3 when 7-day average sleep is under 6.5 hours', () => {
+    const logs = parseHealthLogs([
+      { date: '2026-12-16', sleepHours: 6.2, restingHr: 56 },
+      { date: '2026-12-17', sleepHours: 6.1, restingHr: 56 },
+      { date: '2026-12-18', sleepHours: 6.3, restingHr: 55 },
+      { date: '2026-12-19', sleepHours: 6.0, restingHr: 56 },
+      { date: '2026-12-20', sleepHours: 6.4, restingHr: 55 },
+      { date: '2026-12-21', sleepHours: 6.2, restingHr: 56 },
+      { date: '2026-12-22', sleepHours: 6.3, restingHr: 56 },
+    ])
+    const guidance = buildRecoveryGuidance(logs, '2026-12-22', 'training')
+    expect(guidance.averages.sleepHours).toBeLessThan(6.5)
+    expect(guidance.training).toContain('RIR 2–3')
+    expect(guidance.training).toContain('不冲力竭')
   })
 })

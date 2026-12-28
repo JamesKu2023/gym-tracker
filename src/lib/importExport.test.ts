@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Workout } from '../types'
-import { buildExportPayload, mergeWorkoutsById, parseImportJson } from './importExport'
+import {
+  buildExportPayload,
+  mergeWorkoutsById,
+  parseImportJson,
+  replaceWorkouts,
+  smartMergeWorkouts,
+  workoutCoverage,
+} from './importExport'
 import { defaultDailyState } from './daily'
 
 const SAMPLE = `{
@@ -103,6 +110,8 @@ describe('JSON import deduplication', () => {
         activeKcal: 450,
         mindfulMinutes: 10,
         energy: 4,
+        morningWeightKg: null,
+        vo2Max: null,
       },
     ]
     const payload = buildExportPayload(parseImportJson(SAMPLE).workouts, new Date('2026-12-22T08:00:00'), daily)
@@ -114,5 +123,34 @@ describe('JSON import deduplication', () => {
     expect(parsed.goals?.targetWaistCm).toBe(78)
     expect(parsed.healthLogs?.[0]?.sleepHours).toBe(7.2)
     expect(JSON.stringify(parsed)).not.toContain('phoneCleanup')
+  })
+
+  it('smart-merges missing history by id or date+muscle group without overwriting', () => {
+    const existing = parseImportJson(SAMPLE).workouts
+    const missing: Workout = {
+      ...existing[0]!,
+      id: 'w-chatgpt-back',
+      date: '2026-12-10',
+      muscleGroup: '背',
+      notes: '补录历史',
+    }
+    const sameDayDifferentId: Workout = {
+      ...existing[0]!,
+      id: 'w-other-id-same-day',
+      notes: '不应覆盖已有记录',
+    }
+    const merged = smartMergeWorkouts(existing, [missing, sameDayDifferentId, existing[0]!])
+    expect(merged.added).toBe(1)
+    expect(merged.skipped).toBe(2)
+    expect(merged.workouts).toHaveLength(2)
+    expect(merged.workouts.find((workout) => workout.id === 'w-2026-12-18-chest')?.notes).toBe('肩无不适')
+    expect(merged.workouts.some((workout) => workout.id === 'w-chatgpt-back')).toBe(true)
+  })
+
+  it('summarizes stored workout count and date range', () => {
+    const workouts = parseImportJson(SAMPLE).workouts
+    expect(workoutCoverage([]).label).toBe('共 0 次 · 暂无日期范围')
+    expect(workoutCoverage(workouts).label).toBe('共 1 次 · 2026-12-18 至 2026-12-18')
+    expect(replaceWorkouts(workouts)).toHaveLength(1)
   })
 })

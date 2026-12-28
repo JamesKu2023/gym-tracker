@@ -7,8 +7,8 @@ import { Badge } from './Badge'
 const GROUPS: { key: Exclude<MuscleGroup, '其他'>; hint: string }[] = [
   { key: '胸', hint: '卧推 / 夹胸' },
   { key: '背', hint: '引体 / 划船' },
-  { key: '肩', hint: '推举 / 侧平举' },
   { key: '腿', hint: '深蹲 / 腿举' },
+  { key: '肩', hint: '推举 / 侧平举' },
 ]
 
 interface HomeViewProps {
@@ -17,16 +17,17 @@ interface HomeViewProps {
   onStart: (group: Exclude<MuscleGroup, '其他'>) => void
   onResume: () => void
   onImport: () => void
+  onEditTemplates: () => void
 }
 
-export function HomeView({ workouts, draft, onStart, onResume, onImport }: HomeViewProps) {
+export function HomeView({ workouts, draft, onStart, onResume, onImport, onEditTemplates }: HomeViewProps) {
   const last = workouts[0]
   const lastBadge = last ? sessionProgress(workouts, last) : null
 
   return (
     <div className="px-4 pt-4">
       <header className="mb-4">
-        <p className="muted text-sm">离线可用 · 数据仅存本机</p>
+        <p className="muted text-sm">离线可用 · 数据仅存本机 · 隔天一练 胸/背/腿/肩</p>
         <h1 className="mt-1 text-3xl font-black tracking-tight">健身训练记录</h1>
       </header>
 
@@ -55,6 +56,10 @@ export function HomeView({ workouts, draft, onStart, onResume, onImport }: HomeV
           </button>
         ))}
       </section>
+
+      <button className="btn mb-3 w-full py-3 text-base" onClick={onEditTemplates}>
+        查看 / 编辑训练计划模板
+      </button>
 
       <button className="btn btn-primary mb-4 w-full py-3 text-base" onClick={onImport}>
         一键导入 JSON 历史
