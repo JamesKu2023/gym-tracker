@@ -62,12 +62,12 @@ function bootstrapApp() {
   }
   const cleanUrl = stripHealthSyncFromUrl(window.location.href)
   if (!parsed.log) {
-    return { data, tab: 'daily' as Tab, toast: parsed.error ?? '', cleanUrl }
+    return { data, tab: 'home' as Tab, toast: parsed.error ?? '', cleanUrl }
   }
   const daily = dailyFromAppData(data)
   const next = { ...data, ...daily, healthLogs: applyHealthSync(daily.healthLogs, parsed.log) }
   saveAppData(next)
-  return { data: next, tab: 'daily' as Tab, toast: healthSyncToast(parsed.log.date), cleanUrl }
+  return { data: next, tab: 'home' as Tab, toast: healthSyncToast(parsed.log.date), cleanUrl }
 }
 
 export default function App() {
@@ -241,6 +241,7 @@ export default function App() {
             <HomeView
               workouts={workouts}
               draft={draft}
+              healthLogs={daily.healthLogs}
               onStart={startWorkout}
               onResume={() => undefined}
               onImport={() => setImportOpen(true)}

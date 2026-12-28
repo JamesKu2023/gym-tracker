@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseHealthLogs } from './health'
-import { assessTodayRecovery, TODAY_RECOVERY_BADGES } from './recoveryAssess'
+import { assessTodayRecovery, buildDailyTriadGuidance, TODAY_RECOVERY_BADGES } from './recoveryAssess'
 
 describe('today recovery assessment', () => {
   it('returns a full-status badge when 7-day metrics stay steady', () => {
@@ -68,5 +68,57 @@ describe('today recovery assessment', () => {
     )
     expect(partial.level).toBe('full')
     expect(partial.steps).toBe(8000)
+  })
+})
+
+describe('daily triad guidance', () => {
+  it('builds workout, diet, and sleep reminders from a full metric day', () => {
+    const logs = parseHealthLogs([
+      {
+        date: '2026-12-28',
+        sleepHours: 7.2,
+        deepSleepMinutes: 90,
+        remSleepMinutes: 110,
+        awakeMinutes: 22,
+        restingHr: 56,
+        hrv: 48,
+        respiratoryRate: 14,
+        spo2: 98,
+        vo2Max: 38,
+        steps: 8000,
+        activeKcal: 420,
+        exerciseMinutes: 45,
+        morningWeightKg: 70,
+      },
+    ])
+    const guidance = buildDailyTriadGuidance(logs, '2026-12-28')
+    expect(guidance.workout).toContain('60–80 分钟')
+    expect(guidance.diet).toContain('进食窗口')
+    expect(guidance.sleep).toContain('00:00 前入睡')
+    expect(guidance.assessment.spo2).toBe(98)
+    expect(guidance.assessment.remSleepMinutes).toBe(110)
+  })
+
+  it('warns on low SpO2, long night waking, and a previous long workout', () => {
+    const logs = parseHealthLogs([
+      { date: '2026-12-27', exerciseMinutes: 120, sleepHours: 7.1, restingHr: 55 },
+      {
+        date: '2026-12-28',
+        sleepHours: 6.4,
+        deepSleepMinutes: 42,
+        awakeMinutes: 55,
+        restingHr: 56,
+        spo2: 93,
+        steps: 4200,
+        activeKcal: 180,
+      },
+    ])
+    const guidance = buildDailyTriadGuidance(logs, '2026-12-28')
+    expect(guidance.level).toBe('tight')
+    expect(guidance.workout).toContain('血氧偏低')
+    expect(guidance.diet).toContain('16:8')
+    expect(guidance.sleep).toContain('23:30 前入睡')
+    expect(guidance.assessment.reasons.some((item) => item.includes('血氧'))).toBe(true)
+    expect(guidance.assessment.reasons.some((item) => item.includes('前日锻炼'))).toBe(true)
   })
 })

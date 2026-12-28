@@ -5,12 +5,13 @@ import {
   buildRecoveryGuidance,
   emptyHealthLog,
   findHealthLog,
+  normalizeSpo2,
   parseHealthImportJson,
   upsertHealthLog,
 } from '../lib/health'
 import { BodyTrendChart } from './Chart'
+import { DailyGuidanceCard } from './DailyGuidanceCard'
 import { ShortcutsGuide } from './ShortcutsGuide'
-import { TodayRecoveryCard } from './TodayRecoveryCard'
 
 interface RecoveryCardProps {
   date: string
@@ -25,11 +26,15 @@ function formFromLog(date: string, log: HealthLog | undefined) {
   return {
     sleepHours: source.sleepHours === null ? '' : String(source.sleepHours),
     deepSleepMinutes: source.deepSleepMinutes == null ? '' : String(source.deepSleepMinutes),
+    remSleepMinutes: source.remSleepMinutes == null ? '' : String(source.remSleepMinutes),
+    awakeMinutes: source.awakeMinutes == null ? '' : String(source.awakeMinutes),
     restingHr: source.restingHr === null ? '' : String(source.restingHr),
     hrv: source.hrv === null ? '' : String(source.hrv),
     respiratoryRate: source.respiratoryRate == null ? '' : String(source.respiratoryRate),
+    spo2: source.spo2 == null ? '' : String(source.spo2),
     steps: source.steps === null ? '' : String(source.steps),
     activeKcal: source.activeKcal === null ? '' : String(source.activeKcal),
+    exerciseMinutes: source.exerciseMinutes == null ? '' : String(source.exerciseMinutes),
     mindfulMinutes: source.mindfulMinutes === null ? '' : String(source.mindfulMinutes),
     energy: source.energy === null ? '' : String(source.energy),
     morningWeightKg: source.morningWeightKg == null ? '' : String(source.morningWeightKg),
@@ -75,11 +80,15 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
       date,
       sleepHours: parseOptional(form.sleepHours),
       deepSleepMinutes: parseOptional(form.deepSleepMinutes),
+      remSleepMinutes: parseOptional(form.remSleepMinutes),
+      awakeMinutes: parseOptional(form.awakeMinutes),
       restingHr: parseOptional(form.restingHr),
       hrv: parseOptional(form.hrv),
       respiratoryRate: parseOptional(form.respiratoryRate),
+      spo2: normalizeSpo2(parseOptional(form.spo2)),
       steps: parseOptional(form.steps),
       activeKcal: parseOptional(form.activeKcal),
+      exerciseMinutes: parseOptional(form.exerciseMinutes),
       mindfulMinutes: parseOptional(form.mindfulMinutes),
       energy: parseOptional(form.energy),
       morningWeightKg: parseOptional(form.morningWeightKg),
@@ -88,11 +97,15 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
     if (
       next.sleepHours === null &&
       next.deepSleepMinutes === null &&
+      next.remSleepMinutes === null &&
+      next.awakeMinutes === null &&
       next.restingHr === null &&
       next.hrv === null &&
       next.respiratoryRate === null &&
+      next.spo2 === null &&
       next.steps === null &&
       next.activeKcal === null &&
+      next.exerciseMinutes === null &&
       next.mindfulMinutes === null &&
       next.energy === null &&
       next.morningWeightKg === null &&
@@ -112,12 +125,12 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
 
   return (
     <>
-    <TodayRecoveryCard date={date} healthLogs={healthLogs} />
+    <DailyGuidanceCard date={date} healthLogs={healthLogs} />
     <section className="card mb-3 p-4">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <div className="font-bold">健康与恢复面板</div>
-          <div className="muted text-xs">睡眠 · 心率 · HRV · 呼吸频率 · 步数 · 晨重 · 摄氧量，按近 7 日趋势给建议</div>
+          <div className="muted text-xs">13 项核心指标按近 7 日趋势给建议，未同步的格子显示 --</div>
         </div>
         <span className={`recovery-badge ${guidance.status ?? 'empty'}`}>{guidance.statusLabel}</span>
       </div>
@@ -269,6 +282,24 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
               />
             </label>
             <label className="text-xs muted">
+              REM 分钟（可选）
+              <input
+                type="number"
+                inputMode="numeric"
+                value={form.remSleepMinutes}
+                onChange={(event) => setForm((current) => ({ ...current, remSleepMinutes: event.target.value }))}
+              />
+            </label>
+            <label className="text-xs muted">
+              夜间清醒分钟（可选）
+              <input
+                type="number"
+                inputMode="numeric"
+                value={form.awakeMinutes}
+                onChange={(event) => setForm((current) => ({ ...current, awakeMinutes: event.target.value }))}
+              />
+            </label>
+            <label className="text-xs muted">
               静息心率
               <input
                 type="number"
@@ -297,6 +328,16 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
               />
             </label>
             <label className="text-xs muted">
+              血氧 %（可选，0.98 会转成 98）
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                value={form.spo2}
+                onChange={(event) => setForm((current) => ({ ...current, spo2: event.target.value }))}
+              />
+            </label>
+            <label className="text-xs muted">
               步数（可选）
               <input
                 type="number"
@@ -312,6 +353,15 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
                 inputMode="numeric"
                 value={form.activeKcal}
                 onChange={(event) => setForm((current) => ({ ...current, activeKcal: event.target.value }))}
+              />
+            </label>
+            <label className="text-xs muted">
+              锻炼分钟（可选）
+              <input
+                type="number"
+                inputMode="numeric"
+                value={form.exerciseMinutes}
+                onChange={(event) => setForm((current) => ({ ...current, exerciseMinutes: event.target.value }))}
               />
             </label>
             <label className="text-xs muted">

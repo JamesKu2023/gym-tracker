@@ -72,6 +72,25 @@ describe('health sync URL parsing', () => {
     expect(merged[0]?.steps).toBe(8200)
   })
 
+  it('parses the extra Apple Watch metrics and converts fractional SpO2 to percent', () => {
+    const parsed = parseHealthSyncParams(
+      '?health_sync=1&date=2026-12-28&sleep=7.2&deep=90&rem=110&awake=22&rhr=56&hrv=48&resp=14&spo2=0.98&vo2max=38&steps=8000&activeKcal=420&exerciseMin=45&weight=70',
+      '',
+      '2026-12-28',
+    )
+    expect(parsed?.log?.deepSleepMinutes).toBe(90)
+    expect(parsed?.log?.remSleepMinutes).toBe(110)
+    expect(parsed?.log?.awakeMinutes).toBe(22)
+    expect(parsed?.log?.spo2).toBe(98)
+    expect(parsed?.log?.vo2Max).toBe(38)
+    expect(parsed?.log?.activeKcal).toBe(420)
+    expect(parsed?.log?.exerciseMinutes).toBe(45)
+    expect(parsed?.log?.morningWeightKg).toBe(70)
+
+    const percent = parseHealthSyncParams('?health_sync=1&spo2=97', '', '2026-12-28')
+    expect(percent?.log?.spo2).toBe(97)
+  })
+
   it('strips sync params from search and hash so refresh does not repeat the toast', () => {
     expect(
       stripHealthSyncFromUrl(

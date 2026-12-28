@@ -8,7 +8,10 @@ export interface RecoveryAverages {
   restingHr: number | null
   hrv: number | null
   respiratoryRate: number | null
+  spo2: number | null
   steps: number | null
+  activeKcal: number | null
+  exerciseMinutes: number | null
   mindfulMinutes: number | null
   morningWeightKg: number | null
   vo2Max: number | null
@@ -59,6 +62,15 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10
 }
 
+/** Accepts 98 or 0.98 and stores a percentage. */
+export function normalizeSpo2(value: unknown): number | null {
+  const n = asOptionalNumber(value)
+  if (n === null || n <= 0) return null
+  const pct = n <= 1 ? n * 100 : n
+  if (pct > 100) return null
+  return round1(pct)
+}
+
 function firstValue(item: Record<string, unknown>, keys: string[]): unknown {
   for (const key of keys) {
     if (item[key] !== undefined) return item[key]
@@ -76,11 +88,15 @@ export function parseHealthLog(raw: unknown): HealthLog | null {
     date,
     sleepHours: asPositive(firstValue(item, ['sleepHours', 'sleep', 'asleepHours'])),
     deepSleepMinutes: asNonNegative(firstValue(item, ['deepSleepMinutes', 'deep', 'deepSleep'])),
+    remSleepMinutes: asNonNegative(firstValue(item, ['remSleepMinutes', 'rem', 'remSleep'])),
+    awakeMinutes: asNonNegative(firstValue(item, ['awakeMinutes', 'awake'])),
     restingHr: asPositive(firstValue(item, ['restingHr', 'restingHeartRate', 'restingHR'])),
     hrv: asPositive(firstValue(item, ['hrv', 'heartRateVariability', 'hrvMs'])),
     respiratoryRate: asPositive(firstValue(item, ['respiratoryRate', 'resp', 'respirationRate'])),
+    spo2: normalizeSpo2(firstValue(item, ['spo2', 'oxygenSaturation', 'bloodOxygen'])),
     steps: asNonNegative(firstValue(item, ['steps', 'stepCount'])),
     activeKcal: asNonNegative(firstValue(item, ['activeKcal', 'activeEnergy', 'activeEnergyKcal'])),
+    exerciseMinutes: asNonNegative(firstValue(item, ['exerciseMinutes', 'exerciseMin', 'appleExerciseTime'])),
     mindfulMinutes: asNonNegative(firstValue(item, ['mindfulMinutes', 'mindful'])),
     energy: asEnergy(item.energy),
     morningWeightKg: asPositive(firstValue(item, ['morningWeightKg', 'weightKg', 'bodyMass', 'weight'])),
@@ -89,11 +105,15 @@ export function parseHealthLog(raw: unknown): HealthLog | null {
   if (
     log.sleepHours === null &&
     log.deepSleepMinutes === null &&
+    log.remSleepMinutes === null &&
+    log.awakeMinutes === null &&
     log.restingHr === null &&
     log.hrv === null &&
     log.respiratoryRate === null &&
+    log.spo2 === null &&
     log.steps === null &&
     log.activeKcal === null &&
+    log.exerciseMinutes === null &&
     log.mindfulMinutes === null &&
     log.energy === null &&
     log.morningWeightKg === null &&
@@ -120,11 +140,15 @@ export function mergeHealthLog(current: HealthLog | undefined, incoming: HealthL
     date: incoming.date,
     sleepHours: incoming.sleepHours ?? current.sleepHours,
     deepSleepMinutes: incoming.deepSleepMinutes ?? current.deepSleepMinutes,
+    remSleepMinutes: incoming.remSleepMinutes ?? current.remSleepMinutes,
+    awakeMinutes: incoming.awakeMinutes ?? current.awakeMinutes,
     restingHr: incoming.restingHr ?? current.restingHr,
     hrv: incoming.hrv ?? current.hrv,
     respiratoryRate: incoming.respiratoryRate ?? current.respiratoryRate,
+    spo2: incoming.spo2 ?? current.spo2,
     steps: incoming.steps ?? current.steps,
     activeKcal: incoming.activeKcal ?? current.activeKcal,
+    exerciseMinutes: incoming.exerciseMinutes ?? current.exerciseMinutes,
     mindfulMinutes: incoming.mindfulMinutes ?? current.mindfulMinutes,
     energy: incoming.energy ?? current.energy,
     morningWeightKg: incoming.morningWeightKg ?? current.morningWeightKg,
@@ -206,7 +230,10 @@ export function recoveryAverages(logs: HealthLog[], endDate: string): RecoveryAv
     restingHr: average(valuesInWindow(logs, dates, 'restingHr')),
     hrv: average(valuesInWindow(logs, dates, 'hrv')),
     respiratoryRate: average(valuesInWindow(logs, dates, 'respiratoryRate')),
+    spo2: average(valuesInWindow(logs, dates, 'spo2')),
     steps: average(valuesInWindow(logs, dates, 'steps')),
+    activeKcal: average(valuesInWindow(logs, dates, 'activeKcal')),
+    exerciseMinutes: average(valuesInWindow(logs, dates, 'exerciseMinutes')),
     mindfulMinutes: average(valuesInWindow(logs, dates, 'mindfulMinutes')),
     morningWeightKg: average(valuesInWindow(logs, dates, 'morningWeightKg')),
     vo2Max: average(valuesInWindow(logs, dates, 'vo2Max')),
@@ -253,7 +280,10 @@ export function buildRecoveryGuidance(
       averages.restingHr !== null ||
       averages.hrv !== null ||
       averages.respiratoryRate !== null ||
+      averages.spo2 !== null ||
       averages.steps !== null ||
+      averages.activeKcal !== null ||
+      averages.exerciseMinutes !== null ||
       averages.mindfulMinutes !== null ||
       averages.morningWeightKg !== null ||
       averages.vo2Max !== null ||
@@ -370,11 +400,15 @@ export function emptyHealthLog(date: string): HealthLog {
     date,
     sleepHours: null,
     deepSleepMinutes: null,
+    remSleepMinutes: null,
+    awakeMinutes: null,
     restingHr: null,
     hrv: null,
     respiratoryRate: null,
+    spo2: null,
     steps: null,
     activeKcal: null,
+    exerciseMinutes: null,
     mindfulMinutes: null,
     energy: null,
     morningWeightKg: null,

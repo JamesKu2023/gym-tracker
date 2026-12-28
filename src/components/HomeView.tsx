@@ -1,5 +1,6 @@
-import type { MuscleGroup, Workout } from '../types'
-import { formatDisplayDate, weekdayLabel } from '../lib/ids'
+import type { HealthLog, MuscleGroup, Workout } from '../types'
+import { formatDisplayDate, todayIsoDate, weekdayLabel } from '../lib/ids'
+import { HomeHealthReminder } from './HomeHealthReminder'
 import { sessionProgress } from '../lib/compare'
 import { formatVolume, workoutVolume } from '../lib/volume'
 import { Badge } from './Badge'
@@ -14,13 +15,14 @@ const GROUPS: { key: Exclude<MuscleGroup, '其他'>; hint: string }[] = [
 interface HomeViewProps {
   workouts: Workout[]
   draft: Workout | null
+  healthLogs: HealthLog[]
   onStart: (group: Exclude<MuscleGroup, '其他'>) => void
   onResume: () => void
   onImport: () => void
   onEditTemplates: () => void
 }
 
-export function HomeView({ workouts, draft, onStart, onResume, onImport, onEditTemplates }: HomeViewProps) {
+export function HomeView({ workouts, draft, healthLogs, onStart, onResume, onImport, onEditTemplates }: HomeViewProps) {
   const last = workouts[0]
   const lastBadge = last ? sessionProgress(workouts, last) : null
 
@@ -30,6 +32,8 @@ export function HomeView({ workouts, draft, onStart, onResume, onImport, onEditT
         <p className="muted text-sm">离线可用 · 数据仅存本机 · 隔天一练 胸/背/腿/肩</p>
         <h1 className="mt-1 text-3xl font-black tracking-tight">健身训练记录</h1>
       </header>
+
+      <HomeHealthReminder date={todayIsoDate()} healthLogs={healthLogs} />
 
       {draft ? (
         <button className="card mb-4 w-full p-4 text-left" onClick={onResume}>

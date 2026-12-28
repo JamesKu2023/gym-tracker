@@ -1,12 +1,30 @@
 import type { HealthLog } from '../types'
-import { emptyHealthLog, mergeHealthLogs } from './health'
+import { emptyHealthLog, mergeHealthLogs, normalizeSpo2 } from './health'
 import { isIsoDate, todayIsoDate } from './ids'
 
 export const HEALTH_SYNC_PAGE_URL = 'https://jamesku2023.github.io/gym-tracker/'
 export const HEALTH_SYNC_LINK_TEMPLATE =
-  'https://jamesku2023.github.io/gym-tracker/?health_sync=1&sleep=...&rhr=...&hrv=...&resp=...&steps=...'
+  'https://jamesku2023.github.io/gym-tracker/?health_sync=1&sleep=...&rhr=...&steps=...'
+export const HEALTH_SYNC_FULL_LINK_TEMPLATE =
+  'https://jamesku2023.github.io/gym-tracker/?health_sync=1&date=YYYY-MM-DD&sleep=...&deep=...&rem=...&awake=...&rhr=...&hrv=...&resp=...&spo2=...&vo2max=...&steps=...&activeKcal=...&exerciseMin=...&weight=...'
 
-const SYNC_PARAM_KEYS = ['health_sync', 'date', 'sleep', 'deep', 'rhr', 'hrv', 'resp', 'steps', 'weight'] as const
+const SYNC_PARAM_KEYS = [
+  'health_sync',
+  'date',
+  'sleep',
+  'deep',
+  'rem',
+  'awake',
+  'rhr',
+  'hrv',
+  'resp',
+  'spo2',
+  'vo2max',
+  'steps',
+  'activeKcal',
+  'exerciseMin',
+  'weight',
+] as const
 
 export interface HealthSyncParseResult {
   requested: boolean
@@ -57,6 +75,14 @@ export function collectHealthSyncParams(search: string, hash: string): URLSearch
   return merged
 }
 
+function firstParam(params: URLSearchParams, keys: string[]): string | null {
+  for (const key of keys) {
+    const value = params.get(key)
+    if (value !== null) return value
+  }
+  return null
+}
+
 export function parseHealthSyncParams(
   search: string,
   hash: string,
@@ -70,19 +96,31 @@ export function parseHealthSyncParams(
   const log = emptyHealthLog(date)
   log.sleepHours = normalizeSleepHours(asPositive(params.get('sleep')))
   log.deepSleepMinutes = asNonNegative(params.get('deep'))
+  log.remSleepMinutes = asNonNegative(params.get('rem'))
+  log.awakeMinutes = asNonNegative(params.get('awake'))
   log.restingHr = asPositive(params.get('rhr'))
   log.hrv = asPositive(params.get('hrv'))
   log.respiratoryRate = asPositive(params.get('resp'))
+  log.spo2 = normalizeSpo2(asFiniteNumber(params.get('spo2')))
+  log.vo2Max = asPositive(firstParam(params, ['vo2max', 'vo2Max']))
   log.steps = asNonNegative(params.get('steps'))
+  log.activeKcal = asNonNegative(params.get('activeKcal'))
+  log.exerciseMinutes = asNonNegative(firstParam(params, ['exerciseMin', 'exerciseMinutes']))
   log.morningWeightKg = asPositive(params.get('weight'))
 
   const hasMetric =
     log.sleepHours !== null ||
     log.deepSleepMinutes !== null ||
+    log.remSleepMinutes !== null ||
+    log.awakeMinutes !== null ||
     log.restingHr !== null ||
     log.hrv !== null ||
     log.respiratoryRate !== null ||
+    log.spo2 !== null ||
+    log.vo2Max !== null ||
     log.steps !== null ||
+    log.activeKcal !== null ||
+    log.exerciseMinutes !== null ||
     log.morningWeightKg !== null
 
   return {
@@ -100,6 +138,8 @@ export function applyHealthSync(logs: HealthLog[], incoming: HealthLog): HealthL
 function stripSyncParams(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params)
   for (const key of SYNC_PARAM_KEYS) next.delete(key)
+  next.delete('vo2Max')
+  next.delete('exerciseMinutes')
   return next
 }
 
@@ -130,17 +170,26 @@ export function healthSyncToast(date: string): string {
   return `已同步 ${date} 苹果健康数据`
 }
 
-export function buildHealthSyncDemoUrl(baseUrl: string, date = todayIsoDate()): string {
+export function buildHealthSyncDemoUrl(baseUrl: string, date = todayIsoDate(), full = false): string {
   const url = new URL(baseUrl, 'https://jamesku2023.github.io')
   url.search = ''
   url.hash = ''
   url.searchParams.set('health_sync', '1')
   url.searchParams.set('date', date)
   url.searchParams.set('sleep', '7.2')
-  url.searchParams.set('deep', '90')
   url.searchParams.set('rhr', '56')
   url.searchParams.set('hrv', '48')
   url.searchParams.set('resp', '14')
   url.searchParams.set('steps', '8000')
+  if (full) {
+    url.searchParams.set('deep', '90')
+    url.searchParams.set('rem', '110')
+    url.searchParams.set('awake', '22')
+    url.searchParams.set('spo2', '0.98')
+    url.searchParams.set('vo2max', '38')
+    url.searchParams.set('activeKcal', '420')
+    url.searchParams.set('exerciseMin', '45')
+    url.searchParams.set('weight', '70')
+  }
   return url.toString()
 }
