@@ -1,5 +1,5 @@
 import type { HealthLog } from '../types'
-import { findHealthLog, recoveryAverages } from './health'
+import { findHealthLog, formatHealthValue, recoveryAverages, roundHealthValue } from './health'
 import { lastSevenDays, shiftIsoDate } from './ids'
 
 export type TodayRecoveryLevel = 'full' | 'steady' | 'tight'
@@ -141,10 +141,10 @@ export function assessTodayRecovery(logs: HealthLog[], endDate: string): TodayRe
   if (latest.sleepHours !== null) {
     if (latest.sleepHours < 6) {
       tightHits += 1
-      reasons.push(`睡眠 ${latest.sleepHours} 小时，不足 6 小时`)
+      reasons.push(`睡眠 ${formatHealthValue('sleepHours', latest.sleepHours)} 小时，不足 6 小时`)
     } else if (latest.sleepHours < REFERENCE.sleepHours) {
       mildHits += 1
-      reasons.push(`睡眠 ${latest.sleepHours} 小时，略低于 7 小时`)
+      reasons.push(`睡眠 ${formatHealthValue('sleepHours', latest.sleepHours)} 小时，略低于 7 小时`)
     }
   }
 
@@ -153,7 +153,7 @@ export function assessTodayRecovery(logs: HealthLog[], endDate: string): TodayRe
       if (latest.restingHr >= averages.restingHr + 5) {
         tightHits += 1
         reasons.push(
-          `静息心率 ${latest.restingHr}，较近 7 日均值高 ${Math.round((latest.restingHr - averages.restingHr) * 10) / 10} bpm`,
+          `静息心率 ${formatHealthValue('restingHr', latest.restingHr)}，较近 7 日均值高 ${formatHealthValue('restingHr', latest.restingHr - averages.restingHr)} bpm`,
         )
       }
     } else if (latest.restingHr < REFERENCE.restingHrMin || latest.restingHr > REFERENCE.restingHrMax) {
@@ -162,14 +162,14 @@ export function assessTodayRecovery(logs: HealthLog[], endDate: string): TodayRe
       } else {
         mildHits += 1
       }
-      reasons.push(`静息心率 ${latest.restingHr}，超出常见参考区间 45–65`)
+      reasons.push(`静息心率 ${formatHealthValue('restingHr', latest.restingHr)}，超出常见参考区间 45–65`)
     }
   }
 
   if (latest.hrv !== null && !useReference && averages.hrv !== null && averages.hrv > 0) {
     if (latest.hrv <= averages.hrv * 0.85) {
       tightHits += 1
-      reasons.push(`HRV ${latest.hrv}，较近 7 日均值偏低超过 15%`)
+      reasons.push(`HRV ${formatHealthValue('hrv', latest.hrv)}，较近 7 日均值偏低超过 15%`)
     }
   }
 
@@ -180,14 +180,16 @@ export function assessTodayRecovery(logs: HealthLog[], endDate: string): TodayRe
       const delta = Math.round((resp - averages.respiratoryRate) * 10) / 10
       if (resp >= averages.respiratoryRate + 2 || resp > REFERENCE.respMax) {
         respFlag = true
-        reasons.push(`呼吸频率 ${resp} 次/分，较近期偏高`)
+        reasons.push(`呼吸频率 ${formatHealthValue('respiratoryRate', resp)} 次/分，较近期偏高`)
       } else if (Math.abs(delta) >= 2) {
         respFlag = true
-        reasons.push(`呼吸频率 ${resp} 次/分，较近 7 日均值波动 ${delta > 0 ? '+' : ''}${delta}`)
+        reasons.push(
+          `呼吸频率 ${formatHealthValue('respiratoryRate', resp)} 次/分，较近 7 日均值波动 ${delta > 0 ? '+' : ''}${formatHealthValue('respiratoryRate', delta)}`,
+        )
       }
     } else if (resp < REFERENCE.respMin || resp > REFERENCE.respMax) {
       respFlag = true
-      reasons.push(`呼吸频率 ${resp} 次/分，超出常见参考区间 12–18`)
+      reasons.push(`呼吸频率 ${formatHealthValue('respiratoryRate', resp)} 次/分，超出常见参考区间 12–18`)
     }
     if (respFlag) {
       if (resp >= 20) tightHits += 1
@@ -197,22 +199,22 @@ export function assessTodayRecovery(logs: HealthLog[], endDate: string): TodayRe
 
   if (latest.spo2 !== null && latest.spo2 < REFERENCE.spo2Min) {
     tightHits += 1
-    reasons.push(`血氧 ${latest.spo2}%，低于 95%`)
+    reasons.push(`血氧 ${formatHealthValue('spo2', latest.spo2)}%，低于 95%`)
   }
 
   if (latest.awakeMinutes !== null && latest.awakeMinutes >= REFERENCE.awakeMax) {
     mildHits += 1
-    reasons.push(`夜间清醒 ${latest.awakeMinutes} 分钟，偏久`)
+    reasons.push(`夜间清醒 ${formatHealthValue('awakeMinutes', latest.awakeMinutes)} 分钟，偏久`)
   }
 
   if (latest.deepSleepMinutes !== null && latest.deepSleepMinutes < REFERENCE.deepMin) {
     mildHits += 1
-    reasons.push(`深睡 ${latest.deepSleepMinutes} 分钟，偏少`)
+    reasons.push(`深睡 ${formatHealthValue('deepSleepMinutes', latest.deepSleepMinutes)} 分钟，偏少`)
   }
 
   if (yesterday?.exerciseMinutes != null && yesterday.exerciseMinutes > 100) {
     tightHits += 1
-    reasons.push(`前日锻炼 ${yesterday.exerciseMinutes} 分钟，超过 100 分钟`)
+    reasons.push(`前日锻炼 ${formatHealthValue('exerciseMinutes', yesterday.exerciseMinutes)} 分钟，超过 100 分钟`)
   }
 
   let level: TodayRecoveryLevel = 'full'
@@ -226,20 +228,20 @@ export function assessTodayRecovery(logs: HealthLog[], endDate: string): TodayRe
     reasons,
     baseline: useReference ? 'reference' : 'seven-day',
     latestDate: latest.date,
-    sleepHours: latest.sleepHours,
-    deepSleepMinutes: latest.deepSleepMinutes,
-    remSleepMinutes: latest.remSleepMinutes,
-    awakeMinutes: latest.awakeMinutes,
-    restingHr: latest.restingHr,
-    hrv: latest.hrv,
-    respiratoryRate: latest.respiratoryRate,
-    spo2: latest.spo2,
-    vo2Max: latest.vo2Max,
-    steps: latest.steps,
-    activeKcal: latest.activeKcal,
-    exerciseMinutes: latest.exerciseMinutes,
-    morningWeightKg: latest.morningWeightKg,
-    yesterdayExerciseMinutes: yesterday?.exerciseMinutes ?? null,
+    sleepHours: roundHealthValue('sleepHours', latest.sleepHours),
+    deepSleepMinutes: roundHealthValue('deepSleepMinutes', latest.deepSleepMinutes),
+    remSleepMinutes: roundHealthValue('remSleepMinutes', latest.remSleepMinutes),
+    awakeMinutes: roundHealthValue('awakeMinutes', latest.awakeMinutes),
+    restingHr: roundHealthValue('restingHr', latest.restingHr),
+    hrv: roundHealthValue('hrv', latest.hrv),
+    respiratoryRate: roundHealthValue('respiratoryRate', latest.respiratoryRate),
+    spo2: roundHealthValue('spo2', latest.spo2),
+    vo2Max: roundHealthValue('vo2Max', latest.vo2Max),
+    steps: roundHealthValue('steps', latest.steps),
+    activeKcal: roundHealthValue('activeKcal', latest.activeKcal),
+    exerciseMinutes: roundHealthValue('exerciseMinutes', latest.exerciseMinutes),
+    morningWeightKg: roundHealthValue('morningWeightKg', latest.morningWeightKg),
+    yesterdayExerciseMinutes: roundHealthValue('exerciseMinutes', yesterday?.exerciseMinutes ?? null),
   }
 }
 
