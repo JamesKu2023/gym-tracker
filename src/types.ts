@@ -77,8 +77,10 @@ export interface BodyGoals {
 export interface HealthLog {
   date: string
   sleepHours: number | null
+  deepSleepMinutes: number | null
   restingHr: number | null
   hrv: number | null
+  respiratoryRate: number | null
   steps: number | null
   activeKcal: number | null
   mindfulMinutes: number | null

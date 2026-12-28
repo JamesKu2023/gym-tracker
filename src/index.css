@@ -472,6 +472,7 @@ select {
   padding: 4px 10px;
   font-size: 12px;
   font-weight: 800;
+  line-height: 1.35;
 }
 
 .recovery-badge.good { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }

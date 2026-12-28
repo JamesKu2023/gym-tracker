@@ -20,6 +20,7 @@ import {
 import { mergeDailyImport, parseDailyState } from './lib/daily'
 import { durationMinutesFromElapsed } from './lib/rest'
 import { ensureSessionClock, sessionElapsedMs, startSessionClock } from './lib/sessionClock'
+import { applyHealthSync, healthSyncToast, parseHealthSyncParams, stripHealthSyncFromUrl } from './lib/healthSync'
 import { dailyFromAppData, loadAppData, saveAppData, templatesFromAppData } from './lib/storage'
 import { createWorkoutFromTemplate } from './lib/templates'
 import type { DailyState, MuscleGroup, PlanTemplates, RestAudioMode, RestTimerState, SessionClock, Workout } from './types'
@@ -50,16 +51,36 @@ function finalizeWorkout(workout: Workout, elapsedMs: number | null): Workout {
   }
 }
 
+function bootstrapApp() {
+  const data = loadAppData()
+  if (typeof window === 'undefined') {
+    return { data, tab: 'home' as Tab, toast: '', cleanUrl: null as string | null }
+  }
+  const parsed = parseHealthSyncParams(window.location.search, window.location.hash)
+  if (!parsed) {
+    return { data, tab: 'home' as Tab, toast: '', cleanUrl: null as string | null }
+  }
+  const cleanUrl = stripHealthSyncFromUrl(window.location.href)
+  if (!parsed.log) {
+    return { data, tab: 'daily' as Tab, toast: parsed.error ?? '', cleanUrl }
+  }
+  const daily = dailyFromAppData(data)
+  const next = { ...data, ...daily, healthLogs: applyHealthSync(daily.healthLogs, parsed.log) }
+  saveAppData(next)
+  return { data: next, tab: 'daily' as Tab, toast: healthSyncToast(parsed.log.date), cleanUrl }
+}
+
 export default function App() {
-  const initial = useMemo(() => loadAppData(), [])
+  const boot = useMemo(() => bootstrapApp(), [])
+  const initial = boot.data
   const [workouts, setWorkouts] = useState<Workout[]>(() => sortWorkouts(initial.workouts))
   const [draft, setDraft] = useState<Workout | null>(initial.draft)
   const [editing, setEditing] = useState<Workout | null>(null)
-  const [tab, setTab] = useState<Tab>('home')
+  const [tab, setTab] = useState<Tab>(boot.tab)
   const [importOpen, setImportOpen] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [templates, setTemplates] = useState<PlanTemplates>(() => templatesFromAppData(initial))
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState(boot.toast)
   const [sessionClock, setSessionClock] = useState<SessionClock | null>(() => {
     if (!initial.draft) return null
     return ensureSessionClock(initial.sessionClock, initial.draft.id)
@@ -91,8 +112,13 @@ export default function App() {
   }, [workouts, draft, sessionClock, restTimer, restAudioMode, restEnabled, wakeLockEnabled, daily, templates])
 
   useEffect(() => {
+    if (!boot.cleanUrl) return
+    window.history.replaceState(null, '', boot.cleanUrl)
+  }, [boot.cleanUrl])
+
+  useEffect(() => {
     if (!toast) return
-    const timer = window.setTimeout(() => setToast(''), 2400)
+    const timer = window.setTimeout(() => setToast(''), 3200)
     return () => window.clearTimeout(timer)
   }, [toast])
 

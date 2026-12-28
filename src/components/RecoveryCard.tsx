@@ -9,6 +9,8 @@ import {
   upsertHealthLog,
 } from '../lib/health'
 import { BodyTrendChart } from './Chart'
+import { ShortcutsGuide } from './ShortcutsGuide'
+import { TodayRecoveryCard } from './TodayRecoveryCard'
 
 interface RecoveryCardProps {
   date: string
@@ -22,8 +24,10 @@ function formFromLog(date: string, log: HealthLog | undefined) {
   const source = log ?? emptyHealthLog(date)
   return {
     sleepHours: source.sleepHours === null ? '' : String(source.sleepHours),
+    deepSleepMinutes: source.deepSleepMinutes == null ? '' : String(source.deepSleepMinutes),
     restingHr: source.restingHr === null ? '' : String(source.restingHr),
     hrv: source.hrv === null ? '' : String(source.hrv),
+    respiratoryRate: source.respiratoryRate == null ? '' : String(source.respiratoryRate),
     steps: source.steps === null ? '' : String(source.steps),
     activeKcal: source.activeKcal === null ? '' : String(source.activeKcal),
     mindfulMinutes: source.mindfulMinutes === null ? '' : String(source.mindfulMinutes),
@@ -70,8 +74,10 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
     const next: HealthLog = {
       date,
       sleepHours: parseOptional(form.sleepHours),
+      deepSleepMinutes: parseOptional(form.deepSleepMinutes),
       restingHr: parseOptional(form.restingHr),
       hrv: parseOptional(form.hrv),
+      respiratoryRate: parseOptional(form.respiratoryRate),
       steps: parseOptional(form.steps),
       activeKcal: parseOptional(form.activeKcal),
       mindfulMinutes: parseOptional(form.mindfulMinutes),
@@ -81,8 +87,10 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
     }
     if (
       next.sleepHours === null &&
+      next.deepSleepMinutes === null &&
       next.restingHr === null &&
       next.hrv === null &&
+      next.respiratoryRate === null &&
       next.steps === null &&
       next.activeKcal === null &&
       next.mindfulMinutes === null &&
@@ -103,11 +111,13 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
   }
 
   return (
+    <>
+    <TodayRecoveryCard date={date} healthLogs={healthLogs} />
     <section className="card mb-3 p-4">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <div className="font-bold">健康与恢复面板</div>
-          <div className="muted text-xs">睡眠 · 心率 · HRV · 步数 · 晨重 · 摄氧量，按近 7 日趋势给建议</div>
+          <div className="muted text-xs">睡眠 · 心率 · HRV · 呼吸频率 · 步数 · 晨重 · 摄氧量，按近 7 日趋势给建议</div>
         </div>
         <span className={`recovery-badge ${guidance.status ?? 'empty'}`}>{guidance.statusLabel}</span>
       </div>
@@ -134,6 +144,12 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
           <div className="muted text-xs">7 日均 HRV</div>
           <div className="text-lg font-black">
             {guidance.averages.hrv === null ? '—' : `${guidance.averages.hrv}`}
+          </div>
+        </div>
+        <div className="rounded-2xl bg-black/20 p-3">
+          <div className="muted text-xs">7 日均呼吸频率</div>
+          <div className="text-lg font-black">
+            {guidance.averages.respiratoryRate === null ? '—' : `${guidance.averages.respiratoryRate} 次/分`}
           </div>
         </div>
         <div className="rounded-2xl bg-black/20 p-3">
@@ -170,6 +186,10 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
           <BodyTrendChart compact points={guidance.hrvPoints} unit="" emptyText="暂无 HRV 趋势" />
         </div>
         <div>
+          <div className="muted mb-1 text-xs">呼吸频率</div>
+          <BodyTrendChart compact points={guidance.respPoints} unit="" emptyText="暂无呼吸频率趋势" />
+        </div>
+        <div>
           <div className="muted mb-1 text-xs">步数</div>
           <BodyTrendChart compact points={guidance.stepsPoints} unit="" emptyText="暂无步数趋势" />
         </div>
@@ -202,8 +222,10 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
         <p className="muted mt-3 text-xs">
           当日记录：
           {todayLog.sleepHours !== null ? ` 睡眠 ${todayLog.sleepHours}h` : ''}
+          {todayLog.deepSleepMinutes !== null ? ` · 深睡 ${todayLog.deepSleepMinutes} 分钟` : ''}
           {todayLog.restingHr !== null ? ` · 静息 ${todayLog.restingHr}` : ''}
           {todayLog.hrv !== null ? ` · HRV ${todayLog.hrv}` : ''}
+          {todayLog.respiratoryRate !== null ? ` · 呼吸 ${todayLog.respiratoryRate} 次/分` : ''}
           {todayLog.steps !== null ? ` · ${todayLog.steps} 步` : ''}
           {todayLog.mindfulMinutes !== null ? ` · 呼吸 ${todayLog.mindfulMinutes} 分钟` : ''}
           {todayLog.morningWeightKg !== null ? ` · 晨重 ${todayLog.morningWeightKg} kg` : ''}
@@ -222,6 +244,8 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
         </button>
       </div>
 
+      <ShortcutsGuide onToast={onToast} />
+
       {formOpen ? (
         <div className="mt-3 grid gap-2">
           <div className="grid grid-cols-2 gap-2">
@@ -233,6 +257,15 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
                 step="0.1"
                 value={form.sleepHours}
                 onChange={(event) => setForm((current) => ({ ...current, sleepHours: event.target.value }))}
+              />
+            </label>
+            <label className="text-xs muted">
+              深睡分钟（可选）
+              <input
+                type="number"
+                inputMode="numeric"
+                value={form.deepSleepMinutes}
+                onChange={(event) => setForm((current) => ({ ...current, deepSleepMinutes: event.target.value }))}
               />
             </label>
             <label className="text-xs muted">
@@ -251,6 +284,16 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
                 inputMode="numeric"
                 value={form.hrv}
                 onChange={(event) => setForm((current) => ({ ...current, hrv: event.target.value }))}
+              />
+            </label>
+            <label className="text-xs muted">
+              呼吸频率 次/分（可选）
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                value={form.respiratoryRate}
+                onChange={(event) => setForm((current) => ({ ...current, respiratoryRate: event.target.value }))}
               />
             </label>
             <label className="text-xs muted">
@@ -371,5 +414,6 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
         </div>
       ) : null}
     </section>
+    </>
   )
 }

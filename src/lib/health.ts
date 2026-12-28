@@ -7,6 +7,7 @@ export interface RecoveryAverages {
   sleepHours: number | null
   restingHr: number | null
   hrv: number | null
+  respiratoryRate: number | null
   steps: number | null
   mindfulMinutes: number | null
   morningWeightKg: number | null
@@ -25,6 +26,7 @@ export interface RecoveryGuidance {
   sleepPoints: { date: string; value: number; label: string }[]
   hrPoints: { date: string; value: number; label: string }[]
   hrvPoints: { date: string; value: number; label: string }[]
+  respPoints: { date: string; value: number; label: string }[]
   stepsPoints: { date: string; value: number; label: string }[]
   weightPoints: { date: string; value: number; label: string }[]
   vo2Points: { date: string; value: number; label: string }[]
@@ -73,8 +75,10 @@ export function parseHealthLog(raw: unknown): HealthLog | null {
   const log: HealthLog = {
     date,
     sleepHours: asPositive(firstValue(item, ['sleepHours', 'sleep', 'asleepHours'])),
+    deepSleepMinutes: asNonNegative(firstValue(item, ['deepSleepMinutes', 'deep', 'deepSleep'])),
     restingHr: asPositive(firstValue(item, ['restingHr', 'restingHeartRate', 'restingHR'])),
     hrv: asPositive(firstValue(item, ['hrv', 'heartRateVariability', 'hrvMs'])),
+    respiratoryRate: asPositive(firstValue(item, ['respiratoryRate', 'resp', 'respirationRate'])),
     steps: asNonNegative(firstValue(item, ['steps', 'stepCount'])),
     activeKcal: asNonNegative(firstValue(item, ['activeKcal', 'activeEnergy', 'activeEnergyKcal'])),
     mindfulMinutes: asNonNegative(firstValue(item, ['mindfulMinutes', 'mindful'])),
@@ -84,8 +88,10 @@ export function parseHealthLog(raw: unknown): HealthLog | null {
   }
   if (
     log.sleepHours === null &&
+    log.deepSleepMinutes === null &&
     log.restingHr === null &&
     log.hrv === null &&
+    log.respiratoryRate === null &&
     log.steps === null &&
     log.activeKcal === null &&
     log.mindfulMinutes === null &&
@@ -113,8 +119,10 @@ export function mergeHealthLog(current: HealthLog | undefined, incoming: HealthL
   return {
     date: incoming.date,
     sleepHours: incoming.sleepHours ?? current.sleepHours,
+    deepSleepMinutes: incoming.deepSleepMinutes ?? current.deepSleepMinutes,
     restingHr: incoming.restingHr ?? current.restingHr,
     hrv: incoming.hrv ?? current.hrv,
+    respiratoryRate: incoming.respiratoryRate ?? current.respiratoryRate,
     steps: incoming.steps ?? current.steps,
     activeKcal: incoming.activeKcal ?? current.activeKcal,
     mindfulMinutes: incoming.mindfulMinutes ?? current.mindfulMinutes,
@@ -197,6 +205,7 @@ export function recoveryAverages(logs: HealthLog[], endDate: string): RecoveryAv
     sleepHours: average(valuesInWindow(logs, dates, 'sleepHours')),
     restingHr: average(valuesInWindow(logs, dates, 'restingHr')),
     hrv: average(valuesInWindow(logs, dates, 'hrv')),
+    respiratoryRate: average(valuesInWindow(logs, dates, 'respiratoryRate')),
     steps: average(valuesInWindow(logs, dates, 'steps')),
     mindfulMinutes: average(valuesInWindow(logs, dates, 'mindfulMinutes')),
     morningWeightKg: average(valuesInWindow(logs, dates, 'morningWeightKg')),
@@ -234,6 +243,7 @@ export function buildRecoveryGuidance(
   const sleepPoints = series('sleepHours', '睡眠')
   const hrPoints = series('restingHr', '静息心率')
   const hrvPoints = series('hrv', 'HRV')
+  const respPoints = series('respiratoryRate', '呼吸频率')
   const stepsPoints = series('steps', '步数')
   const weightPoints = series('morningWeightKg', '晨重')
   const vo2Points = series('vo2Max', '最大摄氧量')
@@ -242,6 +252,7 @@ export function buildRecoveryGuidance(
     averages.sleepHours !== null ||
       averages.restingHr !== null ||
       averages.hrv !== null ||
+      averages.respiratoryRate !== null ||
       averages.steps !== null ||
       averages.mindfulMinutes !== null ||
       averages.morningWeightKg !== null ||
@@ -262,6 +273,7 @@ export function buildRecoveryGuidance(
       sleepPoints,
       hrPoints,
       hrvPoints,
+      respPoints,
       stepsPoints,
       weightPoints,
       vo2Points,
@@ -346,6 +358,7 @@ export function buildRecoveryGuidance(
     sleepPoints,
     hrPoints,
     hrvPoints,
+    respPoints,
     stepsPoints,
     weightPoints,
     vo2Points,
@@ -356,8 +369,10 @@ export function emptyHealthLog(date: string): HealthLog {
   return {
     date,
     sleepHours: null,
+    deepSleepMinutes: null,
     restingHr: null,
     hrv: null,
+    respiratoryRate: null,
     steps: null,
     activeKcal: null,
     mindfulMinutes: null,

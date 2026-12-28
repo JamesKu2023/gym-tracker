@@ -109,7 +109,7 @@ describe('daily persistence compatibility', () => {
 
   it('merges health logs by date and ignores leftover phone cleanup fields', () => {
     const current = defaultDailyState()
-    current.healthLogs = [{ date: '2026-12-21', sleepHours: 7.1, restingHr: 55, hrv: null, steps: null, activeKcal: null, mindfulMinutes: 8, energy: null, morningWeightKg: null, vo2Max: null }]
+    current.healthLogs = [{ date: '2026-12-21', sleepHours: 7.1, deepSleepMinutes: null, restingHr: 55, hrv: null, respiratoryRate: null, steps: null, activeKcal: null, mindfulMinutes: 8, energy: null, morningWeightKg: null, vo2Max: null }]
     current.dailyLogs = [{ date: '2026-12-21', kind: 'rest', checkedIds: ['habit-water'] }]
     const merged = mergeDailyImport(current, {
       healthLogs: [{ date: '2026-12-22', sleepHours: 7.4, restingHr: 54 }],

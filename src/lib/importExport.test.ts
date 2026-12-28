@@ -112,6 +112,8 @@ describe('JSON import deduplication', () => {
         energy: 4,
         morningWeightKg: null,
         vo2Max: null,
+        deepSleepMinutes: null,
+        respiratoryRate: null,
       },
     ]
     const payload = buildExportPayload(parseImportJson(SAMPLE).workouts, new Date('2026-12-22T08:00:00'), daily)
