@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildRecoveryGuidance,
+  formatHealthValue,
   mergeHealthLogs,
   parseHealthImportJson,
+  parseHealthLog,
   parseHealthLogs,
+  roundHealthValue,
 } from './health'
 
 const SNAPSHOT = `{
@@ -74,6 +77,78 @@ describe('health snapshot import', () => {
     expect(logs[0]?.awakeMinutes).toBe(18)
     expect(logs[0]?.spo2).toBe(97)
     expect(logs[0]?.exerciseMinutes).toBe(40)
+  })
+
+  it('rounds long Apple Health floats on import so stored values stay display-clean', () => {
+    const log = parseHealthLog({
+      date: '2026-12-28',
+      sleepHours: 9.333333,
+      restingHr: 52.4,
+      hrv: 36.82562030527057,
+      respiratoryRate: 14.46,
+      spo2: 97.84,
+      vo2Max: 40.43,
+      steps: 8200.7,
+      activeKcal: 419.6,
+      morningWeightKg: 81.44,
+    })
+    expect(log?.sleepHours).toBe(9.3)
+    expect(log?.restingHr).toBe(52)
+    expect(log?.hrv).toBe(36.8)
+    expect(log?.respiratoryRate).toBe(14.5)
+    expect(log?.spo2).toBe(97.8)
+    expect(log?.vo2Max).toBe(40.4)
+    expect(log?.steps).toBe(8201)
+    expect(log?.activeKcal).toBe(420)
+    expect(log?.morningWeightKg).toBe(81.4)
+  })
+})
+
+describe('daily health number formatting', () => {
+  it('formats already-stored long floats without requiring a re-sync', () => {
+    expect(formatHealthValue('restingHr', 52.4)).toBe('52')
+    expect(formatHealthValue('hrv', 36.82562030527057)).toBe('36.8')
+    expect(formatHealthValue('hrv', 40)).toBe('40')
+    expect(formatHealthValue('respiratoryRate', 14.46)).toBe('14.5')
+    expect(formatHealthValue('vo2Max', 40.43)).toBe('40.4')
+    expect(formatHealthValue('sleepHours', 9.333333)).toBe('9.3')
+    expect(formatHealthValue('spo2', 98)).toBe('98')
+    expect(formatHealthValue('spo2', 97.84)).toBe('97.8')
+    expect(formatHealthValue('steps', 8200.7)).toBe('8201')
+    expect(formatHealthValue('activeKcal', 419.6)).toBe('420')
+    expect(formatHealthValue('morningWeightKg', 81.44)).toBe('81.4')
+    expect(roundHealthValue('hrv', 36.82562030527057)).toBe(36.8)
+  })
+
+  it('rounds 7-day chart points built from unrounded logs', () => {
+    const logs = [
+      {
+        date: '2026-12-28',
+        sleepHours: 9.333333,
+        deepSleepMinutes: null,
+        remSleepMinutes: null,
+        awakeMinutes: null,
+        restingHr: 52.4,
+        hrv: 36.82562030527057,
+        respiratoryRate: 14.46,
+        spo2: 97.84,
+        steps: 8200.7,
+        activeKcal: 419.6,
+        exerciseMinutes: null,
+        mindfulMinutes: null,
+        energy: null,
+        morningWeightKg: 81.44,
+        vo2Max: 40.43,
+      },
+    ]
+    const guidance = buildRecoveryGuidance(logs, '2026-12-28', 'training')
+    expect(guidance.hrvPoints[0]?.value).toBe(36.8)
+    expect(guidance.vo2Points[0]?.value).toBe(40.4)
+    expect(guidance.hrPoints[0]?.value).toBe(52)
+    expect(guidance.sleepPoints[0]?.value).toBe(9.3)
+    expect(guidance.weightPoints[0]?.value).toBe(81.4)
+    expect(guidance.averages.hrv).toBe(36.8)
+    expect(guidance.averages.vo2Max).toBe(40.4)
   })
 })
 

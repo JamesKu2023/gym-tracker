@@ -1,4 +1,5 @@
 import type { HealthLog } from '../types'
+import { formatHealthMetric, type HealthMetricKey } from '../lib/health'
 import { buildDailyTriadGuidance } from '../lib/recoveryAssess'
 
 interface DailyGuidanceCardProps {
@@ -6,8 +7,8 @@ interface DailyGuidanceCardProps {
   healthLogs: HealthLog[]
 }
 
-function metricText(value: number | null, suffix = ''): string {
-  return value === null ? '--' : `${value}${suffix}`
+function metricText(key: HealthMetricKey, value: number | null, suffix = ''): string {
+  return value === null ? '--' : `${formatHealthMetric(key, value)}${suffix}`
 }
 
 export function DailyGuidanceCard({ date, healthLogs }: DailyGuidanceCardProps) {
@@ -17,19 +18,19 @@ export function DailyGuidanceCard({ date, healthLogs }: DailyGuidanceCardProps) 
     guidance.level === 'full' ? 'good' : guidance.level === 'steady' ? 'mild' : guidance.level === 'tight' ? 'low' : 'empty'
 
   const tiles = [
-    { label: '睡眠', value: metricText(metrics.sleepHours, ' h') },
-    { label: '深睡', value: metricText(metrics.deepSleepMinutes, ' 分') },
-    { label: 'REM', value: metricText(metrics.remSleepMinutes, ' 分') },
-    { label: '夜间清醒', value: metricText(metrics.awakeMinutes, ' 分') },
-    { label: '静息心率', value: metricText(metrics.restingHr, ' bpm') },
-    { label: 'HRV', value: metricText(metrics.hrv, ' ms') },
-    { label: '呼吸频率', value: metricText(metrics.respiratoryRate, ' 次/分') },
-    { label: '血氧', value: metricText(metrics.spo2, '%') },
-    { label: '最大摄氧量', value: metricText(metrics.vo2Max) },
-    { label: '步数', value: metricText(metrics.steps) },
-    { label: '活动消耗', value: metricText(metrics.activeKcal, ' kcal') },
-    { label: '锻炼分钟', value: metricText(metrics.exerciseMinutes, ' 分') },
-    { label: '体重', value: metricText(metrics.morningWeightKg, ' kg') },
+    { label: '睡眠', value: metricText('sleepHours', metrics.sleepHours, ' h') },
+    { label: '深睡', value: metricText('deepSleepMinutes', metrics.deepSleepMinutes, ' 分') },
+    { label: 'REM', value: metricText('remSleepMinutes', metrics.remSleepMinutes, ' 分') },
+    { label: '夜间清醒', value: metricText('awakeMinutes', metrics.awakeMinutes, ' 分') },
+    { label: '静息心率', value: metricText('restingHr', metrics.restingHr, ' bpm') },
+    { label: 'HRV', value: metricText('hrv', metrics.hrv, ' ms') },
+    { label: '呼吸频率', value: metricText('respiratoryRate', metrics.respiratoryRate, ' 次/分') },
+    { label: '血氧', value: metricText('spo2', metrics.spo2, '%') },
+    { label: '最大摄氧量', value: metricText('vo2Max', metrics.vo2Max) },
+    { label: '步数', value: metricText('steps', metrics.steps) },
+    { label: '活动消耗', value: metricText('activeKcal', metrics.activeKcal, ' kcal') },
+    { label: '锻炼分钟', value: metricText('exerciseMinutes', metrics.exerciseMinutes, ' 分') },
+    { label: '体重', value: metricText('morningWeightKg', metrics.morningWeightKg, ' kg') },
   ]
 
   return (

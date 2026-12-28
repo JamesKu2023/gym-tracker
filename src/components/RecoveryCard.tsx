@@ -5,9 +5,13 @@ import {
   buildRecoveryGuidance,
   emptyHealthLog,
   findHealthLog,
+  formatHealthMetric,
+  formatHealthValue,
+  normalizeHealthLog,
   normalizeSpo2,
   parseHealthImportJson,
   upsertHealthLog,
+  type HealthMetricKey,
 } from '../lib/health'
 import { BodyTrendChart } from './Chart'
 import { DailyGuidanceCard } from './DailyGuidanceCard'
@@ -21,25 +25,33 @@ interface RecoveryCardProps {
   onToast: (message: string) => void
 }
 
+function formValue(key: HealthMetricKey, value: number | null | undefined): string {
+  return formatHealthValue(key, value ?? null)
+}
+
 function formFromLog(date: string, log: HealthLog | undefined) {
   const source = log ?? emptyHealthLog(date)
   return {
-    sleepHours: source.sleepHours === null ? '' : String(source.sleepHours),
-    deepSleepMinutes: source.deepSleepMinutes == null ? '' : String(source.deepSleepMinutes),
-    remSleepMinutes: source.remSleepMinutes == null ? '' : String(source.remSleepMinutes),
-    awakeMinutes: source.awakeMinutes == null ? '' : String(source.awakeMinutes),
-    restingHr: source.restingHr === null ? '' : String(source.restingHr),
-    hrv: source.hrv === null ? '' : String(source.hrv),
-    respiratoryRate: source.respiratoryRate == null ? '' : String(source.respiratoryRate),
-    spo2: source.spo2 == null ? '' : String(source.spo2),
-    steps: source.steps === null ? '' : String(source.steps),
-    activeKcal: source.activeKcal === null ? '' : String(source.activeKcal),
-    exerciseMinutes: source.exerciseMinutes == null ? '' : String(source.exerciseMinutes),
-    mindfulMinutes: source.mindfulMinutes === null ? '' : String(source.mindfulMinutes),
-    energy: source.energy === null ? '' : String(source.energy),
-    morningWeightKg: source.morningWeightKg == null ? '' : String(source.morningWeightKg),
-    vo2Max: source.vo2Max == null ? '' : String(source.vo2Max),
+    sleepHours: formValue('sleepHours', source.sleepHours),
+    deepSleepMinutes: formValue('deepSleepMinutes', source.deepSleepMinutes),
+    remSleepMinutes: formValue('remSleepMinutes', source.remSleepMinutes),
+    awakeMinutes: formValue('awakeMinutes', source.awakeMinutes),
+    restingHr: formValue('restingHr', source.restingHr),
+    hrv: formValue('hrv', source.hrv),
+    respiratoryRate: formValue('respiratoryRate', source.respiratoryRate),
+    spo2: formValue('spo2', source.spo2),
+    steps: formValue('steps', source.steps),
+    activeKcal: formValue('activeKcal', source.activeKcal),
+    exerciseMinutes: formValue('exerciseMinutes', source.exerciseMinutes),
+    mindfulMinutes: formValue('mindfulMinutes', source.mindfulMinutes),
+    energy: formValue('energy', source.energy),
+    morningWeightKg: formValue('morningWeightKg', source.morningWeightKg),
+    vo2Max: formValue('vo2Max', source.vo2Max),
   }
+}
+
+function chartFormat(key: HealthMetricKey) {
+  return (value: number) => formatHealthValue(key, value)
 }
 
 function parseOptional(value: string): number | null {
@@ -76,7 +88,7 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
   }
 
   const saveForm = () => {
-    const next: HealthLog = {
+    const next = normalizeHealthLog({
       date,
       sleepHours: parseOptional(form.sleepHours),
       deepSleepMinutes: parseOptional(form.deepSleepMinutes),
@@ -93,7 +105,7 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
       energy: parseOptional(form.energy),
       morningWeightKg: parseOptional(form.morningWeightKg),
       vo2Max: parseOptional(form.vo2Max),
-    }
+    })
     if (
       next.sleepHours === null &&
       next.deepSleepMinutes === null &&
@@ -144,43 +156,43 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
         <div className="rounded-2xl bg-black/20 p-3">
           <div className="muted text-xs">7 日均睡眠</div>
           <div className="text-lg font-black">
-            {guidance.averages.sleepHours === null ? '—' : `${guidance.averages.sleepHours} h`}
+            {guidance.averages.sleepHours === null ? '—' : `${formatHealthMetric('sleepHours', guidance.averages.sleepHours)} h`}
           </div>
         </div>
         <div className="rounded-2xl bg-black/20 p-3">
           <div className="muted text-xs">7 日均静息心率</div>
           <div className="text-lg font-black">
-            {guidance.averages.restingHr === null ? '—' : `${guidance.averages.restingHr} bpm`}
+            {guidance.averages.restingHr === null ? '—' : `${formatHealthMetric('restingHr', guidance.averages.restingHr)} bpm`}
           </div>
         </div>
         <div className="rounded-2xl bg-black/20 p-3">
           <div className="muted text-xs">7 日均 HRV</div>
           <div className="text-lg font-black">
-            {guidance.averages.hrv === null ? '—' : `${guidance.averages.hrv}`}
+            {guidance.averages.hrv === null ? '—' : `${formatHealthMetric('hrv', guidance.averages.hrv)}`}
           </div>
         </div>
         <div className="rounded-2xl bg-black/20 p-3">
           <div className="muted text-xs">7 日均呼吸频率</div>
           <div className="text-lg font-black">
-            {guidance.averages.respiratoryRate === null ? '—' : `${guidance.averages.respiratoryRate} 次/分`}
+            {guidance.averages.respiratoryRate === null ? '—' : `${formatHealthMetric('respiratoryRate', guidance.averages.respiratoryRate)} 次/分`}
           </div>
         </div>
         <div className="rounded-2xl bg-black/20 p-3">
           <div className="muted text-xs">7 日均步数</div>
           <div className="text-lg font-black">
-            {guidance.averages.steps === null ? '—' : `${Math.round(guidance.averages.steps)}`}
+            {guidance.averages.steps === null ? '—' : `${formatHealthMetric('steps', guidance.averages.steps)}`}
           </div>
         </div>
         <div className="rounded-2xl bg-black/20 p-3">
           <div className="muted text-xs">7 日均晨重</div>
           <div className="text-lg font-black">
-            {guidance.averages.morningWeightKg === null ? '—' : `${guidance.averages.morningWeightKg} kg`}
+            {guidance.averages.morningWeightKg === null ? '—' : `${formatHealthMetric('morningWeightKg', guidance.averages.morningWeightKg)} kg`}
           </div>
         </div>
         <div className="rounded-2xl bg-black/20 p-3">
           <div className="muted text-xs">7 日均最大摄氧量</div>
           <div className="text-lg font-black">
-            {guidance.averages.vo2Max === null ? '—' : `${guidance.averages.vo2Max}`}
+            {guidance.averages.vo2Max === null ? '—' : `${formatHealthMetric('vo2Max', guidance.averages.vo2Max)}`}
           </div>
         </div>
       </div>
@@ -188,31 +200,31 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
       <div className="mb-3 grid grid-cols-2 gap-2">
         <div>
           <div className="muted mb-1 text-xs">睡眠时长</div>
-          <BodyTrendChart compact points={guidance.sleepPoints} unit="h" emptyText="暂无睡眠趋势" />
+          <BodyTrendChart compact points={guidance.sleepPoints} unit="h" emptyText="暂无睡眠趋势" formatValue={chartFormat('sleepHours')} />
         </div>
         <div>
           <div className="muted mb-1 text-xs">静息心率</div>
-          <BodyTrendChart compact points={guidance.hrPoints} unit="" emptyText="暂无心率趋势" />
+          <BodyTrendChart compact points={guidance.hrPoints} unit="" emptyText="暂无心率趋势" formatValue={chartFormat('restingHr')} />
         </div>
         <div>
           <div className="muted mb-1 text-xs">HRV</div>
-          <BodyTrendChart compact points={guidance.hrvPoints} unit="" emptyText="暂无 HRV 趋势" />
+          <BodyTrendChart compact points={guidance.hrvPoints} unit="" emptyText="暂无 HRV 趋势" formatValue={chartFormat('hrv')} />
         </div>
         <div>
           <div className="muted mb-1 text-xs">呼吸频率</div>
-          <BodyTrendChart compact points={guidance.respPoints} unit="" emptyText="暂无呼吸频率趋势" />
+          <BodyTrendChart compact points={guidance.respPoints} unit="" emptyText="暂无呼吸频率趋势" formatValue={chartFormat('respiratoryRate')} />
         </div>
         <div>
           <div className="muted mb-1 text-xs">步数</div>
-          <BodyTrendChart compact points={guidance.stepsPoints} unit="" emptyText="暂无步数趋势" />
+          <BodyTrendChart compact points={guidance.stepsPoints} unit="" emptyText="暂无步数趋势" formatValue={chartFormat('steps')} />
         </div>
         <div>
           <div className="muted mb-1 text-xs">晨重</div>
-          <BodyTrendChart compact points={guidance.weightPoints} unit="kg" emptyText="暂无晨重趋势" />
+          <BodyTrendChart compact points={guidance.weightPoints} unit="kg" emptyText="暂无晨重趋势" formatValue={chartFormat('morningWeightKg')} />
         </div>
         <div>
           <div className="muted mb-1 text-xs">最大摄氧量</div>
-          <BodyTrendChart compact points={guidance.vo2Points} unit="" emptyText="暂无摄氧量趋势" />
+          <BodyTrendChart compact points={guidance.vo2Points} unit="" emptyText="暂无摄氧量趋势" formatValue={chartFormat('vo2Max')} />
         </div>
       </div>
 
@@ -234,15 +246,15 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
       {todayLog ? (
         <p className="muted mt-3 text-xs">
           当日记录：
-          {todayLog.sleepHours !== null ? ` 睡眠 ${todayLog.sleepHours}h` : ''}
-          {todayLog.deepSleepMinutes !== null ? ` · 深睡 ${todayLog.deepSleepMinutes} 分钟` : ''}
-          {todayLog.restingHr !== null ? ` · 静息 ${todayLog.restingHr}` : ''}
-          {todayLog.hrv !== null ? ` · HRV ${todayLog.hrv}` : ''}
-          {todayLog.respiratoryRate !== null ? ` · 呼吸 ${todayLog.respiratoryRate} 次/分` : ''}
-          {todayLog.steps !== null ? ` · ${todayLog.steps} 步` : ''}
-          {todayLog.mindfulMinutes !== null ? ` · 呼吸 ${todayLog.mindfulMinutes} 分钟` : ''}
-          {todayLog.morningWeightKg !== null ? ` · 晨重 ${todayLog.morningWeightKg} kg` : ''}
-          {todayLog.vo2Max !== null ? ` · VO2 ${todayLog.vo2Max}` : ''}
+          {todayLog.sleepHours !== null ? ` 睡眠 ${formatHealthValue('sleepHours', todayLog.sleepHours)}h` : ''}
+          {todayLog.deepSleepMinutes !== null ? ` · 深睡 ${formatHealthValue('deepSleepMinutes', todayLog.deepSleepMinutes)} 分钟` : ''}
+          {todayLog.restingHr !== null ? ` · 静息 ${formatHealthValue('restingHr', todayLog.restingHr)}` : ''}
+          {todayLog.hrv !== null ? ` · HRV ${formatHealthValue('hrv', todayLog.hrv)}` : ''}
+          {todayLog.respiratoryRate !== null ? ` · 呼吸 ${formatHealthValue('respiratoryRate', todayLog.respiratoryRate)} 次/分` : ''}
+          {todayLog.steps !== null ? ` · ${formatHealthValue('steps', todayLog.steps)} 步` : ''}
+          {todayLog.mindfulMinutes !== null ? ` · 呼吸 ${formatHealthValue('mindfulMinutes', todayLog.mindfulMinutes)} 分钟` : ''}
+          {todayLog.morningWeightKg !== null ? ` · 晨重 ${formatHealthValue('morningWeightKg', todayLog.morningWeightKg)} kg` : ''}
+          {todayLog.vo2Max !== null ? ` · VO2 ${formatHealthValue('vo2Max', todayLog.vo2Max)}` : ''}
         </p>
       ) : (
         <p className="muted mt-3 text-xs">这一天还没有恢复记录。</p>

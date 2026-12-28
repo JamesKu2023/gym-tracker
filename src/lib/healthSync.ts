@@ -1,5 +1,5 @@
 import type { HealthLog } from '../types'
-import { emptyHealthLog, mergeHealthLogs, normalizeSpo2 } from './health'
+import { emptyHealthLog, mergeHealthLogs, normalizeHealthLog, normalizeSpo2 } from './health'
 import { isIsoDate, todayIsoDate } from './ids'
 
 export const HEALTH_SYNC_PAGE_URL = 'https://jamesku2023.github.io/gym-tracker/'
@@ -108,25 +108,26 @@ export function parseHealthSyncParams(
   log.exerciseMinutes = asNonNegative(firstParam(params, ['exerciseMin', 'exerciseMinutes']))
   log.morningWeightKg = asPositive(params.get('weight'))
 
+  const normalized = normalizeHealthLog(log)
   const hasMetric =
-    log.sleepHours !== null ||
-    log.deepSleepMinutes !== null ||
-    log.remSleepMinutes !== null ||
-    log.awakeMinutes !== null ||
-    log.restingHr !== null ||
-    log.hrv !== null ||
-    log.respiratoryRate !== null ||
-    log.spo2 !== null ||
-    log.vo2Max !== null ||
-    log.steps !== null ||
-    log.activeKcal !== null ||
-    log.exerciseMinutes !== null ||
-    log.morningWeightKg !== null
+    normalized.sleepHours !== null ||
+    normalized.deepSleepMinutes !== null ||
+    normalized.remSleepMinutes !== null ||
+    normalized.awakeMinutes !== null ||
+    normalized.restingHr !== null ||
+    normalized.hrv !== null ||
+    normalized.respiratoryRate !== null ||
+    normalized.spo2 !== null ||
+    normalized.vo2Max !== null ||
+    normalized.steps !== null ||
+    normalized.activeKcal !== null ||
+    normalized.exerciseMinutes !== null ||
+    normalized.morningWeightKg !== null
 
   return {
     requested: true,
     date,
-    log: hasMetric ? log : null,
+    log: hasMetric ? normalized : null,
     error: hasMetric ? null : '没有可同步的苹果健康数据',
   }
 }

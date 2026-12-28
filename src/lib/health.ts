@@ -62,6 +62,65 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10
 }
 
+export type HealthMetricKey = keyof Omit<HealthLog, 'date'>
+
+const INTEGER_HEALTH_METRICS = new Set<HealthMetricKey>([
+  'restingHr',
+  'steps',
+  'activeKcal',
+  'deepSleepMinutes',
+  'remSleepMinutes',
+  'awakeMinutes',
+  'exerciseMinutes',
+  'mindfulMinutes',
+  'energy',
+])
+
+/** Round a stored health metric to its display precision. */
+export function roundHealthValue(key: HealthMetricKey, value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null
+  if (INTEGER_HEALTH_METRICS.has(key)) return Math.round(value)
+  return round1(value)
+}
+
+/** Format a health metric for UI, including already-stored long floats. */
+export function formatHealthValue(key: HealthMetricKey, value: number | null | undefined): string {
+  const rounded = roundHealthValue(key, value)
+  if (rounded === null) return ''
+  if (INTEGER_HEALTH_METRICS.has(key) || Number.isInteger(rounded)) return String(rounded)
+  return rounded.toFixed(1)
+}
+
+export function formatHealthMetric(
+  key: HealthMetricKey,
+  value: number | null | undefined,
+  empty = '--',
+): string {
+  const text = formatHealthValue(key, value)
+  return text === '' ? empty : text
+}
+
+export function normalizeHealthLog(log: HealthLog): HealthLog {
+  return {
+    date: log.date,
+    sleepHours: roundHealthValue('sleepHours', log.sleepHours),
+    deepSleepMinutes: roundHealthValue('deepSleepMinutes', log.deepSleepMinutes),
+    remSleepMinutes: roundHealthValue('remSleepMinutes', log.remSleepMinutes),
+    awakeMinutes: roundHealthValue('awakeMinutes', log.awakeMinutes),
+    restingHr: roundHealthValue('restingHr', log.restingHr),
+    hrv: roundHealthValue('hrv', log.hrv),
+    respiratoryRate: roundHealthValue('respiratoryRate', log.respiratoryRate),
+    spo2: roundHealthValue('spo2', log.spo2),
+    steps: roundHealthValue('steps', log.steps),
+    activeKcal: roundHealthValue('activeKcal', log.activeKcal),
+    exerciseMinutes: roundHealthValue('exerciseMinutes', log.exerciseMinutes),
+    mindfulMinutes: roundHealthValue('mindfulMinutes', log.mindfulMinutes),
+    energy: roundHealthValue('energy', log.energy),
+    morningWeightKg: roundHealthValue('morningWeightKg', log.morningWeightKg),
+    vo2Max: roundHealthValue('vo2Max', log.vo2Max),
+  }
+}
+
 /** Accepts 98 or 0.98 and stores a percentage. */
 export function normalizeSpo2(value: unknown): number | null {
   const n = asOptionalNumber(value)
@@ -121,7 +180,7 @@ export function parseHealthLog(raw: unknown): HealthLog | null {
   ) {
     return null
   }
-  return log
+  return normalizeHealthLog(log)
 }
 
 export function parseHealthLogs(raw: unknown): HealthLog[] {
@@ -135,8 +194,8 @@ export function parseHealthLogs(raw: unknown): HealthLog[] {
 }
 
 export function mergeHealthLog(current: HealthLog | undefined, incoming: HealthLog): HealthLog {
-  if (!current) return { ...incoming }
-  return {
+  if (!current) return normalizeHealthLog(incoming)
+  return normalizeHealthLog({
     date: incoming.date,
     sleepHours: incoming.sleepHours ?? current.sleepHours,
     deepSleepMinutes: incoming.deepSleepMinutes ?? current.deepSleepMinutes,
@@ -153,7 +212,7 @@ export function mergeHealthLog(current: HealthLog | undefined, incoming: HealthL
     energy: incoming.energy ?? current.energy,
     morningWeightKg: incoming.morningWeightKg ?? current.morningWeightKg,
     vo2Max: incoming.vo2Max ?? current.vo2Max,
-  }
+  })
 }
 
 export function mergeHealthLogs(current: HealthLog[], incoming: HealthLog[]): HealthLog[] {
@@ -226,17 +285,17 @@ function average(values: number[]): number | null {
 export function recoveryAverages(logs: HealthLog[], endDate: string): RecoveryAverages {
   const dates = lastSevenDays(endDate)
   return {
-    sleepHours: average(valuesInWindow(logs, dates, 'sleepHours')),
-    restingHr: average(valuesInWindow(logs, dates, 'restingHr')),
-    hrv: average(valuesInWindow(logs, dates, 'hrv')),
-    respiratoryRate: average(valuesInWindow(logs, dates, 'respiratoryRate')),
-    spo2: average(valuesInWindow(logs, dates, 'spo2')),
-    steps: average(valuesInWindow(logs, dates, 'steps')),
-    activeKcal: average(valuesInWindow(logs, dates, 'activeKcal')),
-    exerciseMinutes: average(valuesInWindow(logs, dates, 'exerciseMinutes')),
-    mindfulMinutes: average(valuesInWindow(logs, dates, 'mindfulMinutes')),
-    morningWeightKg: average(valuesInWindow(logs, dates, 'morningWeightKg')),
-    vo2Max: average(valuesInWindow(logs, dates, 'vo2Max')),
+    sleepHours: roundHealthValue('sleepHours', average(valuesInWindow(logs, dates, 'sleepHours'))),
+    restingHr: roundHealthValue('restingHr', average(valuesInWindow(logs, dates, 'restingHr'))),
+    hrv: roundHealthValue('hrv', average(valuesInWindow(logs, dates, 'hrv'))),
+    respiratoryRate: roundHealthValue('respiratoryRate', average(valuesInWindow(logs, dates, 'respiratoryRate'))),
+    spo2: roundHealthValue('spo2', average(valuesInWindow(logs, dates, 'spo2'))),
+    steps: roundHealthValue('steps', average(valuesInWindow(logs, dates, 'steps'))),
+    activeKcal: roundHealthValue('activeKcal', average(valuesInWindow(logs, dates, 'activeKcal'))),
+    exerciseMinutes: roundHealthValue('exerciseMinutes', average(valuesInWindow(logs, dates, 'exerciseMinutes'))),
+    mindfulMinutes: roundHealthValue('mindfulMinutes', average(valuesInWindow(logs, dates, 'mindfulMinutes'))),
+    morningWeightKg: roundHealthValue('morningWeightKg', average(valuesInWindow(logs, dates, 'morningWeightKg'))),
+    vo2Max: roundHealthValue('vo2Max', average(valuesInWindow(logs, dates, 'vo2Max'))),
   }
 }
 
@@ -262,7 +321,7 @@ export function buildRecoveryGuidance(
   ): { date: string; value: number; label: string }[] =>
     dates
       .map((date) => {
-        const value = findHealthLog(logs, date)?.[key]
+        const value = roundHealthValue(key, findHealthLog(logs, date)?.[key] ?? null)
         return typeof value === 'number' ? { date, value, label } : null
       })
       .filter((item): item is { date: string; value: number; label: string } => item !== null)

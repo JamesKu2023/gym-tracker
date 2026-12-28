@@ -91,6 +91,23 @@ describe('health sync URL parsing', () => {
     expect(percent?.log?.spo2).toBe(97)
   })
 
+  it('rounds long Apple Health sync floats to display precision', () => {
+    const parsed = parseHealthSyncParams(
+      '?health_sync=1&date=2026-12-28&sleep=9.333333&rhr=52.4&hrv=36.82562030527057&resp=14.46&spo2=97.84&vo2max=40.43&steps=8200.7&activeKcal=419.6&weight=81.44',
+      '',
+      '2026-12-28',
+    )
+    expect(parsed?.log?.sleepHours).toBe(9.3)
+    expect(parsed?.log?.restingHr).toBe(52)
+    expect(parsed?.log?.hrv).toBe(36.8)
+    expect(parsed?.log?.respiratoryRate).toBe(14.5)
+    expect(parsed?.log?.spo2).toBe(97.8)
+    expect(parsed?.log?.vo2Max).toBe(40.4)
+    expect(parsed?.log?.steps).toBe(8201)
+    expect(parsed?.log?.activeKcal).toBe(420)
+    expect(parsed?.log?.morningWeightKg).toBe(81.4)
+  })
+
   it('strips sync params from search and hash so refresh does not repeat the toast', () => {
     expect(
       stripHealthSyncFromUrl(
