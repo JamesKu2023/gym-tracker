@@ -213,8 +213,13 @@ export function nextIncompleteSetNumber(
   completedIndex: number,
 ): number | null {
   const next = sets.map((set, index) => (index === completedIndex ? { ...set, completed: true } : set))
-  const index = next.findIndex((set) => !set.completed)
-  return index >= 0 ? index + 1 : null
+  for (let index = completedIndex + 1; index < next.length; index += 1) {
+    if (!next[index]?.completed) return index + 1
+  }
+  for (let index = 0; index < completedIndex; index += 1) {
+    if (!next[index]?.completed) return index + 1
+  }
+  return null
 }
 
 export function tenSecondSpeech(): string {

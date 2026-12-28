@@ -95,7 +95,9 @@ describe('rest countdown cues', () => {
 
   it('does not start another rest when every set of the exercise is done', () => {
     expect(nextIncompleteSetNumber([{ completed: false }, { completed: false }, { completed: false }], 0)).toBe(2)
+    expect(nextIncompleteSetNumber([{ completed: false }, { completed: false }, { completed: false }], 1)).toBe(3)
     expect(nextIncompleteSetNumber([{ completed: true }, { completed: true }, { completed: false }], 2)).toBeNull()
+    expect(nextIncompleteSetNumber([{ completed: false }, { completed: true }, { completed: true }], 2)).toBe(1)
   })
 
   it('builds Chinese coach lines for warning, next set, and exercise completion', () => {
