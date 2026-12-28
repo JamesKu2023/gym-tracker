@@ -1,20 +1,31 @@
 import { useRef, useState } from 'react'
 
+export type ImportMode = 'merge' | 'overwrite'
+
 interface ImportModalProps {
   onClose: () => void
-  onImportText: (text: string) => void
+  onImportText: (text: string, mode: ImportMode) => void
 }
 
 export function ImportModal({ onClose, onImportText }: ImportModalProps) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [paste, setPaste] = useState('')
   const [error, setError] = useState('')
+  const [mode, setMode] = useState<ImportMode>('merge')
+
+  const submit = (text: string) => {
+    if (mode === 'overwrite') {
+      const ok = window.confirm('全量覆盖会用导入文件替换当前训练记录。已有新记录可能被换掉。确定继续？')
+      if (!ok) return
+    }
+    onImportText(text, mode)
+  }
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return
     try {
       const text = await file.text()
-      onImportText(text)
+      submit(text)
     } catch {
       setError('无法读取该文件')
     }
@@ -30,8 +41,34 @@ export function ImportModal({ onClose, onImportText }: ImportModalProps) {
           </button>
         </div>
         <p className="muted mb-3 text-sm">
-          支持 version 1 格式。训练记录按 id 合并；若文件含日常打卡、体测和健康快照，也会一并导入。旧版仅含训练的 JSON 仍可导入。数据只保存在本机。
+          支持 version 1 格式。默认智能合并：按训练 ID，以及同一天同一部位去重，只补录缺失历史，绝不覆盖已有记录。数据只保存在本机。
         </p>
+        <div className="import-mode mb-3">
+          <label>
+            <input
+              type="radio"
+              name="import-mode"
+              checked={mode === 'merge'}
+              onChange={() => setMode('merge')}
+            />
+            <span>
+              <span className="block font-bold">智能合并（推荐）</span>
+              <span className="muted text-xs">补录缺失历史，保留本机已有的新记录</span>
+            </span>
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="import-mode"
+              checked={mode === 'overwrite'}
+              onChange={() => setMode('overwrite')}
+            />
+            <span>
+              <span className="block font-bold">全量覆盖恢复</span>
+              <span className="muted text-xs">用备份文件替换当前训练记录，适合整机还原</span>
+            </span>
+          </label>
+        </div>
         <input
           ref={fileRef}
           className="sr-only"
@@ -57,10 +94,10 @@ export function ImportModal({ onClose, onImportText }: ImportModalProps) {
               setError('请先粘贴 JSON')
               return
             }
-            onImportText(paste)
+            submit(paste)
           }}
         >
-          导入粘贴内容
+          {mode === 'merge' ? '智能合并导入' : '全量覆盖导入'}
         </button>
       </div>
     </div>

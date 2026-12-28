@@ -1,5 +1,7 @@
-import type { AppData, DailyState, RestTimerState, SessionClock, Workout } from '../types'
+import type { AppData, DailyState, PlanTemplates, RestTimerState, SessionClock, Workout } from '../types'
+import { parseRestAudioMode } from './audio'
 import { defaultDailyState, parseDailyState } from './daily'
+import { defaultTemplates, parseTemplates } from './templates'
 
 export const STORAGE_KEY = 'gym-tracker.v1'
 
@@ -10,7 +12,10 @@ const EMPTY: AppData = {
   restTimer: null,
   restMuted: false,
   restEnabled: true,
+  restAudioMode: 'voice',
+  wakeLockEnabled: true,
   ...defaultDailyState(),
+  templates: defaultTemplates(),
 }
 
 function asClock(value: unknown): SessionClock | null {
@@ -41,6 +46,13 @@ function asRestTimer(value: unknown): RestTimerState | null {
     startedAt,
     endsAt,
     alerted: Boolean(item.alerted),
+    warnedTen: Boolean(item.warnedTen),
+    nextSetNumber:
+      item.nextSetNumber === null || item.nextSetNumber === undefined
+        ? null
+        : Number.isFinite(Number(item.nextSetNumber))
+          ? Number(item.nextSetNumber)
+          : null,
   }
 }
 
@@ -48,10 +60,14 @@ export function dailyFromAppData(data: AppData): DailyState {
   return parseDailyState(data, true)
 }
 
+export function templatesFromAppData(data: AppData): PlanTemplates {
+  return parseTemplates(data.templates)
+}
+
 export function loadAppData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { ...EMPTY, ...defaultDailyState() }
+    if (!raw) return { ...EMPTY, ...defaultDailyState(), templates: defaultTemplates() }
     const parsed = JSON.parse(raw) as Partial<AppData>
     const daily = parseDailyState(parsed, true)
     return {
@@ -61,10 +77,13 @@ export function loadAppData(): AppData {
       restTimer: asRestTimer(parsed.restTimer),
       restMuted: Boolean(parsed.restMuted),
       restEnabled: parsed.restEnabled !== false,
+      restAudioMode: parseRestAudioMode(parsed.restAudioMode, Boolean(parsed.restMuted)),
+      wakeLockEnabled: parsed.wakeLockEnabled !== false,
       ...daily,
+      templates: parseTemplates(parsed.templates),
     }
   } catch {
-    return { ...EMPTY, ...defaultDailyState() }
+    return { ...EMPTY, ...defaultDailyState(), templates: defaultTemplates() }
   }
 }
 
@@ -77,13 +96,16 @@ export function saveAppData(data: AppData): void {
       draft: data.draft,
       sessionClock: data.sessionClock ?? null,
       restTimer: data.restTimer ?? null,
-      restMuted: Boolean(data.restMuted),
+      restMuted: data.restAudioMode === 'mute' || Boolean(data.restMuted),
       restEnabled: data.restEnabled !== false,
+      restAudioMode: parseRestAudioMode(data.restAudioMode, Boolean(data.restMuted)),
+      wakeLockEnabled: data.wakeLockEnabled !== false,
       habits: daily.habits,
       dailyLogs: daily.dailyLogs,
       measurements: daily.measurements,
       goals: daily.goals,
       healthLogs: daily.healthLogs,
+      templates: parseTemplates(data.templates),
     }),
   )
 }

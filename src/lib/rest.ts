@@ -1,4 +1,7 @@
-export type RestTierId = 'heavy' | 'medium' | 'isolation' | 'fallback'
+import type { RestTierId } from '../types'
+import { findLibraryExercise } from './exercises'
+
+export type { RestTierId }
 
 export interface RestRecommendation {
   tier: RestTierId
@@ -7,86 +10,108 @@ export interface RestRecommendation {
   defaultSeconds: number
 }
 
-export const REST_PRESETS = [60, 75, 90, 120, 150, 180] as const
+export const REST_PRESETS = [30, 45, 60, 75, 90, 120, 150, 180] as const
 
 export const REST_TIERS: Record<RestTierId, RestRecommendation> = {
-  heavy: {
-    tier: 'heavy',
-    label: '大重量复合动作',
-    rangeLabel: '2.5–3 分钟',
+  lower_heavy: {
+    tier: 'lower_heavy',
+    label: '重型复合',
+    rangeLabel: '3 分钟',
     defaultSeconds: 180,
   },
-  medium: {
-    tier: 'medium',
-    label: '中等复合/固定器械',
-    rangeLabel: '1.5–2 分钟',
-    defaultSeconds: 120,
+  upper_compound: {
+    tier: 'upper_compound',
+    label: '上肢复合',
+    rangeLabel: '2–2.5 分钟',
+    defaultSeconds: 150,
+  },
+  machine_medium: {
+    tier: 'machine_medium',
+    label: '中等复合',
+    rangeLabel: '90 秒',
+    defaultSeconds: 90,
   },
   isolation: {
     tier: 'isolation',
-    label: '孤立/小肌群动作',
-    rangeLabel: '60–90 秒',
-    defaultSeconds: 75,
+    label: '孤立动作',
+    rangeLabel: '60–75 秒',
+    defaultSeconds: 60,
+  },
+  cardio: {
+    tier: 'cardio',
+    label: '有氧连续',
+    rangeLabel: '30–60 秒',
+    defaultSeconds: 45,
   },
   fallback: {
     tier: 'fallback',
     label: '未识别动作',
-    rangeLabel: '90–120 秒',
+    rangeLabel: '90 秒',
     defaultSeconds: 90,
   },
 }
 
 const TIER_KEYWORDS: Array<{ tier: RestTierId; keyword: string }> = [
-  { tier: 'heavy', keyword: '杠铃颈后深蹲' },
-  { tier: 'heavy', keyword: '平板杠铃卧推' },
-  { tier: 'heavy', keyword: '罗马尼亚硬拉' },
-  { tier: 'heavy', keyword: '泽奇深蹲' },
-  { tier: 'heavy', keyword: '颈后深蹲' },
-  { tier: 'heavy', keyword: '杠铃卧推' },
-  { tier: 'heavy', keyword: '负重引体' },
-  { tier: 'heavy', keyword: '引体向上' },
-  { tier: 'heavy', keyword: '杠铃划船' },
-  { tier: 'heavy', keyword: '自重引体' },
-  { tier: 'heavy', keyword: '杠铃深蹲' },
-  { tier: 'medium', keyword: '上斜哑铃卧推' },
-  { tier: 'medium', keyword: '坐姿哑铃推肩' },
-  { tier: 'medium', keyword: '单臂哑铃划船' },
-  { tier: 'medium', keyword: '器械推胸' },
-  { tier: 'isolation', keyword: '单臂绳索侧平举' },
-  { tier: 'isolation', keyword: '俯身反向飞鸟' },
+  { tier: 'lower_heavy', keyword: '保加利亚分腿蹲' },
+  { tier: 'lower_heavy', keyword: '罗马尼亚硬拉' },
+  { tier: 'lower_heavy', keyword: '杠铃颈后深蹲' },
+  { tier: 'lower_heavy', keyword: '倒蹬腿举' },
+  { tier: 'lower_heavy', keyword: '哈克深蹲' },
+  { tier: 'lower_heavy', keyword: '杠铃深蹲' },
+  { tier: 'lower_heavy', keyword: '颈后深蹲' },
+  { tier: 'lower_heavy', keyword: '前蹲' },
+  { tier: 'lower_heavy', keyword: '深蹲' },
+  { tier: 'lower_heavy', keyword: '硬拉' },
+  { tier: 'lower_heavy', keyword: '腿举' },
+  { tier: 'lower_heavy', keyword: '倒蹬' },
+  { tier: 'upper_compound', keyword: '上斜哑铃卧推' },
+  { tier: 'upper_compound', keyword: '平板哑铃卧推' },
+  { tier: 'upper_compound', keyword: '上斜杠铃卧推' },
+  { tier: 'upper_compound', keyword: '自重引体向上' },
+  { tier: 'upper_compound', keyword: '负重引体向上' },
+  { tier: 'upper_compound', keyword: '单臂哑铃划船' },
+  { tier: 'upper_compound', keyword: '坐姿哑铃推肩' },
+  { tier: 'upper_compound', keyword: '杠铃卧推' },
+  { tier: 'upper_compound', keyword: '杠铃划船' },
+  { tier: 'upper_compound', keyword: '坐姿划船' },
+  { tier: 'upper_compound', keyword: '哑铃推举' },
+  { tier: 'upper_compound', keyword: '杠铃推举' },
+  { tier: 'upper_compound', keyword: '引体向上' },
+  { tier: 'upper_compound', keyword: '卧推' },
+  { tier: 'upper_compound', keyword: '引体' },
+  { tier: 'upper_compound', keyword: '划船' },
+  { tier: 'upper_compound', keyword: '推举' },
+  { tier: 'machine_medium', keyword: '辅助引体向上' },
+  { tier: 'machine_medium', keyword: '坐姿腿弯举' },
+  { tier: 'machine_medium', keyword: '坐姿腿屈伸' },
+  { tier: 'machine_medium', keyword: '器械推胸' },
+  { tier: 'machine_medium', keyword: '器械推肩' },
+  { tier: 'machine_medium', keyword: '高位下拉' },
+  { tier: 'machine_medium', keyword: '腿弯举' },
+  { tier: 'machine_medium', keyword: '腿屈伸' },
+  { tier: 'machine_medium', keyword: '下拉' },
   { tier: 'isolation', keyword: '蝴蝶机夹胸' },
-  { tier: 'isolation', keyword: '反向蝴蝶机' },
-  { tier: 'isolation', keyword: '绳索侧平举' },
-  { tier: 'isolation', keyword: '哑铃侧平举' },
   { tier: 'isolation', keyword: '龙门架夹胸' },
-  { tier: 'medium', keyword: '哑铃推举' },
-  { tier: 'medium', keyword: '高位下拉' },
-  { tier: 'medium', keyword: '坐姿划船' },
-  { tier: 'medium', keyword: '腿弯举' },
-  { tier: 'medium', keyword: '箭步蹲' },
-  { tier: 'isolation', keyword: '绳索面拉' },
-  { tier: 'isolation', keyword: '二头弯举' },
-  { tier: 'isolation', keyword: '三头下压' },
-  { tier: 'isolation', keyword: '直臂下压' },
-  { tier: 'isolation', keyword: '腿屈伸' },
-  { tier: 'heavy', keyword: '深蹲' },
-  { tier: 'heavy', keyword: '硬拉' },
-  { tier: 'heavy', keyword: '卧推' },
-  { tier: 'heavy', keyword: '引体' },
-  { tier: 'medium', keyword: '推肩' },
-  { tier: 'medium', keyword: '推举' },
-  { tier: 'medium', keyword: '下拉' },
-  { tier: 'medium', keyword: '划船' },
-  { tier: 'medium', keyword: '腿举' },
-  { tier: 'medium', keyword: '倒蹬' },
-  { tier: 'isolation', keyword: '侧平举' },
+  { tier: 'isolation', keyword: '反向蝴蝶机' },
+  { tier: 'isolation', keyword: '哑铃侧平举' },
+  { tier: 'isolation', keyword: '绳索三头下压' },
+  { tier: 'isolation', keyword: '平板支撑' },
   { tier: 'isolation', keyword: '蝴蝶机' },
   { tier: 'isolation', keyword: '夹胸' },
-  { tier: 'isolation', keyword: '面拉' },
-  { tier: 'isolation', keyword: '飞鸟' },
+  { tier: 'isolation', keyword: '侧平举' },
   { tier: 'isolation', keyword: '弯举' },
   { tier: 'isolation', keyword: '下压' },
   { tier: 'isolation', keyword: '提踵' },
+  { tier: 'isolation', keyword: '卷腹' },
+  { tier: 'isolation', keyword: '面拉' },
+  { tier: 'isolation', keyword: '飞鸟' },
+  { tier: 'cardio', keyword: '坡度快走' },
+  { tier: 'cardio', keyword: '跑步机' },
+  { tier: 'cardio', keyword: '椭圆机' },
+  { tier: 'cardio', keyword: '动感单车' },
+  { tier: 'cardio', keyword: '划船机' },
+  { tier: 'cardio', keyword: '爬楼机' },
+  { tier: 'cardio', keyword: '快走' },
 ]
 
 TIER_KEYWORDS.sort((a, b) => b.keyword.length - a.keyword.length || a.keyword.localeCompare(b.keyword, 'zh-CN'))
@@ -96,6 +121,11 @@ export function normalizeExerciseName(name: string): string {
 }
 
 export function recommendRest(name: string): RestRecommendation {
+  const library = findLibraryExercise(name)
+  if (library) {
+    const tier = REST_TIERS[library.restTier]
+    return { ...tier, defaultSeconds: library.restSeconds, label: library.restLabel }
+  }
   const normalized = normalizeExerciseName(name)
   if (!normalized) return REST_TIERS.fallback
   for (const rule of TIER_KEYWORDS) {
@@ -110,6 +140,11 @@ export function resolveRestSeconds(exercise: { name: string; restSeconds?: numbe
     return Math.round(override)
   }
   return recommendRest(exercise.name).defaultSeconds
+}
+
+export function restAdviceLabel(exercise: { name: string; restSeconds?: number }): string {
+  const recommendation = recommendRest(exercise.name)
+  return `建议休 ${resolveRestSeconds(exercise)}s · ${recommendation.label}`
 }
 
 export function remainingMs(endsAt: number, now: number): number {
@@ -159,4 +194,43 @@ export function durationMinutesFromElapsed(ms: number): number {
 
 export function adjustRestEndsAt(endsAt: number, deltaSeconds: number): number {
   return endsAt + deltaSeconds * 1000
+}
+
+export type RestCueKind = 'none' | 'ten' | 'done'
+
+export function nextRestCue(
+  remaining: number,
+  warnedTen: boolean,
+  alerted: boolean,
+): RestCueKind {
+  if (remaining <= 0) return alerted ? 'none' : 'done'
+  if (remaining <= 10 && !warnedTen) return 'ten'
+  return 'none'
+}
+
+export function nextIncompleteSetNumber(
+  sets: Array<{ completed: boolean }>,
+  completedIndex: number,
+): number | null {
+  const next = sets.map((set, index) => (index === completedIndex ? { ...set, completed: true } : set))
+  for (let index = completedIndex + 1; index < next.length; index += 1) {
+    if (!next[index]?.completed) return index + 1
+  }
+  for (let index = 0; index < completedIndex; index += 1) {
+    if (!next[index]?.completed) return index + 1
+  }
+  return null
+}
+
+export function tenSecondSpeech(): string {
+  return '还有十秒，准备下一组'
+}
+
+export function restDoneSpeech(exerciseName: string, nextSetNumber: number | null): string {
+  if (nextSetNumber == null) return '这组练完了，这个动作全部完成！'
+  return `休息结束，开始第 ${nextSetNumber} 组${exerciseName}`
+}
+
+export function exerciseCompleteSpeech(): string {
+  return '这组练完了，这个动作全部完成！'
 }

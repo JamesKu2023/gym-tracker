@@ -1,5 +1,6 @@
 import { formatDisplayDate, weekdayLabel } from '../lib/ids'
 import { sessionProgress } from '../lib/compare'
+import { workoutCoverage } from '../lib/importExport'
 import { formatVolume, workoutVolume } from '../lib/volume'
 import type { Workout } from '../types'
 import { Badge } from './Badge'
@@ -21,9 +22,16 @@ export function HistoryView({
   onExportCsv,
   onImport,
 }: HistoryViewProps) {
+  const coverage = workoutCoverage(workouts)
+
   return (
     <div className="px-4 pt-4">
       <h1 className="mb-3 text-2xl font-black">历史记录</h1>
+      <section className="card coverage-banner mb-3 p-4">
+        <div className="muted text-xs">本地已存训练覆盖</div>
+        <div className="mt-1 text-lg font-black">{coverage.label}</div>
+        <p className="muted mt-1 text-xs">导入前可先看次数和起止日期，确认历史是否导全。数据只保存在本机。</p>
+      </section>
       <div className="mb-3 grid grid-cols-3 gap-2">
         <button className="btn btn-primary" onClick={onImport}>
           导入 JSON

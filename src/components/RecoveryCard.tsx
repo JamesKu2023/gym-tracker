@@ -28,6 +28,8 @@ function formFromLog(date: string, log: HealthLog | undefined) {
     activeKcal: source.activeKcal === null ? '' : String(source.activeKcal),
     mindfulMinutes: source.mindfulMinutes === null ? '' : String(source.mindfulMinutes),
     energy: source.energy === null ? '' : String(source.energy),
+    morningWeightKg: source.morningWeightKg == null ? '' : String(source.morningWeightKg),
+    vo2Max: source.vo2Max == null ? '' : String(source.vo2Max),
   }
 }
 
@@ -74,6 +76,8 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
       activeKcal: parseOptional(form.activeKcal),
       mindfulMinutes: parseOptional(form.mindfulMinutes),
       energy: parseOptional(form.energy),
+      morningWeightKg: parseOptional(form.morningWeightKg),
+      vo2Max: parseOptional(form.vo2Max),
     }
     if (
       next.sleepHours === null &&
@@ -82,7 +86,9 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
       next.steps === null &&
       next.activeKcal === null &&
       next.mindfulMinutes === null &&
-      next.energy === null
+      next.energy === null &&
+      next.morningWeightKg === null &&
+      next.vo2Max === null
     ) {
       onToast('请至少填写一项恢复指标')
       return
@@ -100,13 +106,16 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
     <section className="card mb-3 p-4">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
-          <div className="font-bold">恢复状态与今日建议</div>
-          <div className="muted text-xs">睡眠 · 心率 · 呼吸 · 活动，按近 7 日趋势给建议</div>
+          <div className="font-bold">健康与恢复面板</div>
+          <div className="muted text-xs">睡眠 · 心率 · HRV · 步数 · 晨重 · 摄氧量，按近 7 日趋势给建议</div>
         </div>
         <span className={`recovery-badge ${guidance.status ?? 'empty'}`}>{guidance.statusLabel}</span>
       </div>
 
       <p className="muted mb-3 text-xs">{guidance.note}</p>
+      <p className="muted mb-3 text-xs">
+        iOS 网页版受系统限制，无法直接读取 Apple HealthKit。可通过导入同步快照 JSON 一键更新，合并时不会改动已有训练记录。
+      </p>
 
       <div className="mb-3 grid grid-cols-2 gap-2">
         <div className="rounded-2xl bg-black/20 p-3">
@@ -121,6 +130,30 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
             {guidance.averages.restingHr === null ? '—' : `${guidance.averages.restingHr} bpm`}
           </div>
         </div>
+        <div className="rounded-2xl bg-black/20 p-3">
+          <div className="muted text-xs">7 日均 HRV</div>
+          <div className="text-lg font-black">
+            {guidance.averages.hrv === null ? '—' : `${guidance.averages.hrv}`}
+          </div>
+        </div>
+        <div className="rounded-2xl bg-black/20 p-3">
+          <div className="muted text-xs">7 日均步数</div>
+          <div className="text-lg font-black">
+            {guidance.averages.steps === null ? '—' : `${Math.round(guidance.averages.steps)}`}
+          </div>
+        </div>
+        <div className="rounded-2xl bg-black/20 p-3">
+          <div className="muted text-xs">7 日均晨重</div>
+          <div className="text-lg font-black">
+            {guidance.averages.morningWeightKg === null ? '—' : `${guidance.averages.morningWeightKg} kg`}
+          </div>
+        </div>
+        <div className="rounded-2xl bg-black/20 p-3">
+          <div className="muted text-xs">7 日均最大摄氧量</div>
+          <div className="text-lg font-black">
+            {guidance.averages.vo2Max === null ? '—' : `${guidance.averages.vo2Max}`}
+          </div>
+        </div>
       </div>
 
       <div className="mb-3 grid grid-cols-2 gap-2">
@@ -131,6 +164,22 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
         <div>
           <div className="muted mb-1 text-xs">静息心率</div>
           <BodyTrendChart compact points={guidance.hrPoints} unit="" emptyText="暂无心率趋势" />
+        </div>
+        <div>
+          <div className="muted mb-1 text-xs">HRV</div>
+          <BodyTrendChart compact points={guidance.hrvPoints} unit="" emptyText="暂无 HRV 趋势" />
+        </div>
+        <div>
+          <div className="muted mb-1 text-xs">步数</div>
+          <BodyTrendChart compact points={guidance.stepsPoints} unit="" emptyText="暂无步数趋势" />
+        </div>
+        <div>
+          <div className="muted mb-1 text-xs">晨重</div>
+          <BodyTrendChart compact points={guidance.weightPoints} unit="kg" emptyText="暂无晨重趋势" />
+        </div>
+        <div>
+          <div className="muted mb-1 text-xs">最大摄氧量</div>
+          <BodyTrendChart compact points={guidance.vo2Points} unit="" emptyText="暂无摄氧量趋势" />
         </div>
       </div>
 
@@ -157,6 +206,8 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
           {todayLog.hrv !== null ? ` · HRV ${todayLog.hrv}` : ''}
           {todayLog.steps !== null ? ` · ${todayLog.steps} 步` : ''}
           {todayLog.mindfulMinutes !== null ? ` · 呼吸 ${todayLog.mindfulMinutes} 分钟` : ''}
+          {todayLog.morningWeightKg !== null ? ` · 晨重 ${todayLog.morningWeightKg} kg` : ''}
+          {todayLog.vo2Max !== null ? ` · VO2 ${todayLog.vo2Max}` : ''}
         </p>
       ) : (
         <p className="muted mt-3 text-xs">这一天还没有恢复记录。</p>
@@ -229,6 +280,26 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
                 onChange={(event) => setForm((current) => ({ ...current, mindfulMinutes: event.target.value }))}
               />
             </label>
+            <label className="text-xs muted">
+              晨重 kg（可选）
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                value={form.morningWeightKg}
+                onChange={(event) => setForm((current) => ({ ...current, morningWeightKg: event.target.value }))}
+              />
+            </label>
+            <label className="text-xs muted">
+              最大摄氧量（可选）
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.1"
+                value={form.vo2Max}
+                onChange={(event) => setForm((current) => ({ ...current, vo2Max: event.target.value }))}
+              />
+            </label>
           </div>
           <label className="text-xs muted">
             主观精力体感 1–5（可选）
@@ -257,7 +328,7 @@ export function RecoveryCard({ date, dayKind, healthLogs, onChange, onToast }: R
               </button>
             </div>
             <p className="muted mb-3 text-sm">
-              支持 healthLogs 对象、记录数组，或含 healthLogs 的完整备份。按日期合并，不会改动训练记录或饮食打卡。
+              支持 healthLogs 对象、记录数组，或含 healthLogs 的完整备份。按日期无损合并，不会覆盖已有训练记录或饮食打卡。iOS 网页版无法直接读取 HealthKit，请导入同步快照 JSON。
             </p>
             <input
               ref={fileRef}

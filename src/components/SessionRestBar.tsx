@@ -1,4 +1,5 @@
-import type { RestTimerState, SessionClock } from '../types'
+import type { RestAudioMode, RestTimerState, SessionClock } from '../types'
+import { restAudioModeLabel } from '../lib/audio'
 import {
   formatMmSs,
   formatOvertime,
@@ -13,26 +14,36 @@ interface SessionRestBarProps {
   now: number
   clock: SessionClock | null
   restTimer: RestTimerState | null
-  restMuted: boolean
+  restAudioMode: RestAudioMode
+  wakeLockEnabled: boolean
+  wakeLockActive: boolean
+  completeHint: string
   editing: boolean
   onTogglePause: () => void
   onAdjustRest: (deltaSeconds: number) => void
   onResetRest: () => void
   onSkipRest: () => void
-  onToggleMute: () => void
+  onCycleAudioMode: () => void
+  onPreviewCue: () => void
+  onToggleWakeLock: () => void
 }
 
 export function SessionRestBar({
   now,
   clock,
   restTimer,
-  restMuted,
+  restAudioMode,
+  wakeLockEnabled,
+  wakeLockActive,
+  completeHint,
   editing,
   onTogglePause,
   onAdjustRest,
   onResetRest,
   onSkipRest,
-  onToggleMute,
+  onCycleAudioMode,
+  onPreviewCue,
+  onToggleWakeLock,
 }: SessionRestBarProps) {
   const elapsed = clock ? sessionElapsedMs(clock, now) : 0
   const paused = Boolean(clock && clock.runningSince == null)
@@ -55,6 +66,23 @@ export function SessionRestBar({
         </div>
       ) : null}
 
+      <div className="coach-toolbar">
+        <button className="btn px-3 py-2 text-sm" onClick={onCycleAudioMode}>
+          {restAudioModeLabel(restAudioMode)}
+        </button>
+        <button className="btn btn-primary px-3 py-2 text-sm" onClick={onPreviewCue}>
+          试听
+        </button>
+        <button
+          className={`btn px-3 py-2 text-sm ${wakeLockEnabled ? 'btn-primary' : ''}`}
+          onClick={onToggleWakeLock}
+        >
+          {wakeLockEnabled ? (wakeLockActive ? '常亮开' : '常亮') : '常亮关'}
+        </button>
+      </div>
+      <p className="muted coach-hint">屏幕常亮可准时提醒；彻底锁屏时 iOS 会暂停网页计时。</p>
+      {completeHint ? <div className="complete-hint">{completeHint}</div> : null}
+
       {restTimer ? (
         <div className={`rest-panel ${done ? 'rest-panel-done' : ''}`}>
           <div className="rest-main">
@@ -63,21 +91,21 @@ export function SessionRestBar({
               <div className="rest-clock">
                 {done ? `休息结束 · 已超出 ${formatOvertime(overtime)}` : formatMmSs(remaining)}
               </div>
-              <div className="rest-exercise">{restTimer.exerciseName}</div>
+              <div className="rest-exercise">
+                {restTimer.exerciseName}
+                {restTimer.nextSetNumber ? ` · 下一组第 ${restTimer.nextSetNumber} 组` : ''}
+              </div>
             </div>
-            <button className="btn btn-ghost px-3 py-2 text-sm" onClick={onToggleMute}>
-              {restMuted ? '取消静音' : '静音'}
-            </button>
           </div>
           <div className="rest-progress" aria-hidden="true">
             <div className="rest-progress-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
           <div className="rest-controls">
-            <button className="btn" onClick={() => onAdjustRest(-15)}>
-              -15秒
+            <button className="btn" onClick={() => onAdjustRest(-30)}>
+              -30秒
             </button>
-            <button className="btn" onClick={() => onAdjustRest(15)}>
-              +15秒
+            <button className="btn" onClick={() => onAdjustRest(30)}>
+              +30秒
             </button>
             <button className="btn" onClick={onResetRest}>
               重置

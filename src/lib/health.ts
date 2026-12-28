@@ -6,8 +6,11 @@ export type RecoveryStatus = 'good' | 'mild' | 'low'
 export interface RecoveryAverages {
   sleepHours: number | null
   restingHr: number | null
+  hrv: number | null
   steps: number | null
   mindfulMinutes: number | null
+  morningWeightKg: number | null
+  vo2Max: number | null
 }
 
 export interface RecoveryGuidance {
@@ -21,6 +24,10 @@ export interface RecoveryGuidance {
   evening: string
   sleepPoints: { date: string; value: number; label: string }[]
   hrPoints: { date: string; value: number; label: string }[]
+  hrvPoints: { date: string; value: number; label: string }[]
+  stepsPoints: { date: string; value: number; label: string }[]
+  weightPoints: { date: string; value: number; label: string }[]
+  vo2Points: { date: string; value: number; label: string }[]
 }
 
 function asOptionalNumber(value: unknown): number | null {
@@ -50,20 +57,30 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10
 }
 
+function firstValue(item: Record<string, unknown>, keys: string[]): unknown {
+  for (const key of keys) {
+    if (item[key] !== undefined) return item[key]
+  }
+  return undefined
+}
+
 export function parseHealthLog(raw: unknown): HealthLog | null {
   if (!raw || typeof raw !== 'object') return null
   const item = raw as Record<string, unknown>
-  const date = typeof item.date === 'string' ? item.date.trim() : ''
+  const dateRaw = firstValue(item, ['date', 'day', 'startDate'])
+  const date = typeof dateRaw === 'string' ? dateRaw.trim().slice(0, 10) : ''
   if (!isIsoDate(date)) return null
   const log: HealthLog = {
     date,
-    sleepHours: asPositive(item.sleepHours),
-    restingHr: asPositive(item.restingHr),
-    hrv: asPositive(item.hrv),
-    steps: asNonNegative(item.steps),
-    activeKcal: asNonNegative(item.activeKcal),
-    mindfulMinutes: asNonNegative(item.mindfulMinutes),
+    sleepHours: asPositive(firstValue(item, ['sleepHours', 'sleep', 'asleepHours'])),
+    restingHr: asPositive(firstValue(item, ['restingHr', 'restingHeartRate', 'restingHR'])),
+    hrv: asPositive(firstValue(item, ['hrv', 'heartRateVariability', 'hrvMs'])),
+    steps: asNonNegative(firstValue(item, ['steps', 'stepCount'])),
+    activeKcal: asNonNegative(firstValue(item, ['activeKcal', 'activeEnergy', 'activeEnergyKcal'])),
+    mindfulMinutes: asNonNegative(firstValue(item, ['mindfulMinutes', 'mindful'])),
     energy: asEnergy(item.energy),
+    morningWeightKg: asPositive(firstValue(item, ['morningWeightKg', 'weightKg', 'bodyMass', 'weight'])),
+    vo2Max: asPositive(firstValue(item, ['vo2Max', 'vo2max', 'VO2Max'])),
   }
   if (
     log.sleepHours === null &&
@@ -72,7 +89,9 @@ export function parseHealthLog(raw: unknown): HealthLog | null {
     log.steps === null &&
     log.activeKcal === null &&
     log.mindfulMinutes === null &&
-    log.energy === null
+    log.energy === null &&
+    log.morningWeightKg === null &&
+    log.vo2Max === null
   ) {
     return null
   }
@@ -100,6 +119,8 @@ export function mergeHealthLog(current: HealthLog | undefined, incoming: HealthL
     activeKcal: incoming.activeKcal ?? current.activeKcal,
     mindfulMinutes: incoming.mindfulMinutes ?? current.mindfulMinutes,
     energy: incoming.energy ?? current.energy,
+    morningWeightKg: incoming.morningWeightKg ?? current.morningWeightKg,
+    vo2Max: incoming.vo2Max ?? current.vo2Max,
   }
 }
 
@@ -175,8 +196,11 @@ export function recoveryAverages(logs: HealthLog[], endDate: string): RecoveryAv
   return {
     sleepHours: average(valuesInWindow(logs, dates, 'sleepHours')),
     restingHr: average(valuesInWindow(logs, dates, 'restingHr')),
+    hrv: average(valuesInWindow(logs, dates, 'hrv')),
     steps: average(valuesInWindow(logs, dates, 'steps')),
     mindfulMinutes: average(valuesInWindow(logs, dates, 'mindfulMinutes')),
+    morningWeightKg: average(valuesInWindow(logs, dates, 'morningWeightKg')),
+    vo2Max: average(valuesInWindow(logs, dates, 'vo2Max')),
   }
 }
 
@@ -196,24 +220,32 @@ export function buildRecoveryGuidance(
   const baselineRestingHr = restingHrBaseline(logs, endDate)
   const today = findHealthLog(logs, endDate)
   const yesterday = findHealthLog(logs, dates[dates.length - 2] ?? endDate)
-  const sleepPoints = dates
-    .map((date) => {
-      const value = findHealthLog(logs, date)?.sleepHours
-      return value == null ? null : { date, value, label: '睡眠' }
-    })
-    .filter((item): item is { date: string; value: number; label: string } => item !== null)
-  const hrPoints = dates
-    .map((date) => {
-      const value = findHealthLog(logs, date)?.restingHr
-      return value == null ? null : { date, value, label: '静息心率' }
-    })
-    .filter((item): item is { date: string; value: number; label: string } => item !== null)
+  const series = (
+    key: keyof Omit<HealthLog, 'date'>,
+    label: string,
+  ): { date: string; value: number; label: string }[] =>
+    dates
+      .map((date) => {
+        const value = findHealthLog(logs, date)?.[key]
+        return typeof value === 'number' ? { date, value, label } : null
+      })
+      .filter((item): item is { date: string; value: number; label: string } => item !== null)
+
+  const sleepPoints = series('sleepHours', '睡眠')
+  const hrPoints = series('restingHr', '静息心率')
+  const hrvPoints = series('hrv', 'HRV')
+  const stepsPoints = series('steps', '步数')
+  const weightPoints = series('morningWeightKg', '晨重')
+  const vo2Points = series('vo2Max', '最大摄氧量')
 
   const hasData = Boolean(
     averages.sleepHours !== null ||
       averages.restingHr !== null ||
+      averages.hrv !== null ||
       averages.steps !== null ||
       averages.mindfulMinutes !== null ||
+      averages.morningWeightKg !== null ||
+      averages.vo2Max !== null ||
       today,
   )
 
@@ -229,6 +261,10 @@ export function buildRecoveryGuidance(
       evening: '晚上可安排 5–10 分钟呼吸或冥想，帮助收心。',
       sleepPoints,
       hrPoints,
+      hrvPoints,
+      stepsPoints,
+      weightPoints,
+      vo2Points,
     }
   }
 
@@ -249,6 +285,7 @@ export function buildRecoveryGuidance(
     baselineRestingHr != null &&
     today.restingHr >= baselineRestingHr + 3
   const sleepTrendDown = averages.sleepHours != null && averages.sleepHours < 7
+  const sleepAvgLow = averages.sleepHours != null && averages.sleepHours < 6.5
   const sleepVeryLow = averages.sleepHours != null && averages.sleepHours < 6
   const mindfulLow =
     (today?.mindfulMinutes != null && today.mindfulMinutes <= 0) ||
@@ -261,18 +298,23 @@ export function buildRecoveryGuidance(
   let status: RecoveryStatus = 'good'
   if (twoShortNights || sleepVeryLow || hrElevated || (energyLow && recentSleepLow)) {
     status = 'low'
-  } else if (sleepTrendDown || recentSleepLow || hrSlightlyUp || energyLow || mindfulLow) {
+  } else if (sleepTrendDown || sleepAvgLow || recentSleepLow || hrSlightlyUp || energyLow || mindfulLow) {
     status = 'mild'
   }
 
   const statusLabel = status === 'good' ? '恢复良好' : status === 'mild' ? '轻度疲劳' : '恢复偏低'
 
-  let training = '恢复趋势平稳，可按渐进超负荷计划训练。'
+  let training = '恢复趋势平稳，可按渐进超负荷计划训练。正式组仍建议保留余力 RIR 2–3。'
   if (status === 'low') {
     training =
-      '近 7 日恢复偏低。建议把训练量下调约 20%，或改成主动恢复 / 散步，并避免冲击最大重量。'
+      '近 7 日恢复偏低。建议把训练量下调约 20%，或改成主动恢复 / 散步，并避免冲击最大重量。今日严守 RIR 2–3，不冲力竭。'
   } else if (status === 'mild') {
-    training = '恢复略紧。可完成计划训练，但先不加重量、不冲极限组，组间把动作质量放在前面。'
+    training = '恢复略紧。可完成计划训练，但先不加重量、不冲极限组，组间把动作质量放在前面。今日严守 RIR 2–3，不冲力竭。'
+  }
+  if (sleepAvgLow || hrElevated || hrSlightlyUp) {
+    if (!training.includes('RIR 2–3')) {
+      training += ' 近 7 日平均睡眠不足 6.5 小时或静息心率偏高时，今日严守 RIR 2–3，不冲力竭。'
+    }
   }
 
   let diet =
@@ -303,6 +345,10 @@ export function buildRecoveryGuidance(
     evening,
     sleepPoints,
     hrPoints,
+    hrvPoints,
+    stepsPoints,
+    weightPoints,
+    vo2Points,
   }
 }
 
@@ -316,5 +362,7 @@ export function emptyHealthLog(date: string): HealthLog {
     activeKcal: null,
     mindfulMinutes: null,
     energy: null,
+    morningWeightKg: null,
+    vo2Max: null,
   }
 }

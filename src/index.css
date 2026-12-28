@@ -59,6 +59,8 @@ button {
 
 .app-shell {
   min-height: 100dvh;
+  max-width: 720px;
+  margin: 0 auto;
   padding-top: var(--safe-top);
   padding-bottom: calc(92px + var(--safe-bottom));
   padding-left: var(--safe-left);
@@ -75,7 +77,7 @@ button {
 }
 
 .workout-view {
-  padding: 0 16px 24px;
+  padding: 0 16px 120px;
 }
 
 .workout-sticky {
@@ -159,6 +161,32 @@ button {
   background: linear-gradient(90deg, #f59e0b, #fbbf24);
 }
 
+.coach-toolbar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.coach-toolbar .btn {
+  padding: 8px 6px;
+  font-size: 13px;
+}
+
+.coach-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.complete-hint {
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: rgba(34, 197, 94, 0.18);
+  color: #bbf7d0;
+  font-weight: 800;
+  text-align: center;
+}
+
 .rest-controls,
 .rest-presets {
   display: flex;
@@ -196,8 +224,10 @@ button {
 
 .tabbar {
   position: fixed;
-  left: 0;
-  right: 0;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(720px, 100%);
   bottom: 0;
   z-index: 30;
   display: grid;
@@ -448,6 +478,133 @@ select {
 .recovery-badge.mild { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
 .recovery-badge.low { background: rgba(251, 146, 60, 0.18); color: #fdba74; }
 .recovery-badge.empty { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+.set-row {
+  border-radius: 18px;
+  padding: 12px;
+  border: 2px solid transparent;
+}
+
+.set-row-todo {
+  background: rgba(251, 146, 60, 0.08);
+  border-color: rgba(251, 146, 60, 0.45);
+  box-shadow: inset 6px 0 0 #fb923c;
+}
+
+.set-row-done {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(74, 222, 128, 0.55);
+  box-shadow: inset 6px 0 0 #22c55e;
+}
+
+.set-status {
+  display: inline-flex;
+  margin-left: 8px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.set-status.todo {
+  background: #fb923c;
+  color: #431407;
+}
+
+.set-status.done {
+  background: #22c55e;
+  color: #052e16;
+}
+
+.set-check-btn {
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.set-check-btn.todo {
+  border: 3px solid #fb923c;
+  background: #7c2d12;
+  color: #ffedd5;
+}
+
+.set-check-btn.done {
+  border: 3px solid #4ade80;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.picker-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.template-editor {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  overflow: hidden;
+}
+
+.template-editor-body {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.template-editor-footer {
+  padding-top: 12px;
+}
+
+.picker-list {
+  display: grid;
+  gap: 8px;
+  max-height: 42dvh;
+  overflow: auto;
+}
+
+.picker-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.exercise-picker {
+  max-height: 90dvh;
+}
+
+.coverage-banner {
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  background: rgba(45, 212, 191, 0.08);
+}
+
+.import-mode {
+  display: grid;
+  gap: 8px;
+}
+
+.import-mode label {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
 
 .muted { color: var(--muted); }
 .sr-only {

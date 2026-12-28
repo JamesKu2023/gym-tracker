@@ -2,25 +2,27 @@ import { useEffect, useMemo, useState } from 'react'
 import { DailyView } from './components/DailyView'
 import { HistoryView } from './components/HistoryView'
 import { HomeView } from './components/HomeView'
-import { ImportModal } from './components/ImportModal'
+import { ImportModal, type ImportMode } from './components/ImportModal'
+import { TemplateEditor } from './components/TemplateEditor'
 import { TrendsView } from './components/TrendsView'
 import { WorkoutView } from './components/WorkoutView'
-import { unlockRestAudio } from './lib/audio'
+import { parseRestAudioMode, unlockRestAudio } from './lib/audio'
 import { exerciseKey, findPreviousExercise } from './lib/compare'
 import {
   buildExportPayload,
   downloadTextFile,
   ImportError,
-  mergeWorkoutsById,
   parseImportJson,
+  replaceWorkouts,
+  smartMergeWorkouts,
   workoutsToCsv,
 } from './lib/importExport'
-import { mergeDailyImport } from './lib/daily'
+import { mergeDailyImport, parseDailyState } from './lib/daily'
 import { durationMinutesFromElapsed } from './lib/rest'
 import { ensureSessionClock, sessionElapsedMs, startSessionClock } from './lib/sessionClock'
-import { dailyFromAppData, loadAppData, saveAppData } from './lib/storage'
+import { dailyFromAppData, loadAppData, saveAppData, templatesFromAppData } from './lib/storage'
 import { createWorkoutFromTemplate } from './lib/templates'
-import type { DailyState, MuscleGroup, RestTimerState, SessionClock, Workout } from './types'
+import type { DailyState, MuscleGroup, PlanTemplates, RestAudioMode, RestTimerState, SessionClock, Workout } from './types'
 
 type Tab = 'home' | 'daily' | 'trends' | 'history'
 
@@ -55,6 +57,8 @@ export default function App() {
   const [editing, setEditing] = useState<Workout | null>(null)
   const [tab, setTab] = useState<Tab>('home')
   const [importOpen, setImportOpen] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [templates, setTemplates] = useState<PlanTemplates>(() => templatesFromAppData(initial))
   const [toast, setToast] = useState('')
   const [sessionClock, setSessionClock] = useState<SessionClock | null>(() => {
     if (!initial.draft) return null
@@ -65,7 +69,10 @@ export default function App() {
     return initial.restTimer.workoutId === initial.draft.id ? initial.restTimer : null
   })
   const [restEnabled, setRestEnabled] = useState(initial.restEnabled !== false)
-  const [restMuted, setRestMuted] = useState(Boolean(initial.restMuted))
+  const [restAudioMode, setRestAudioMode] = useState<RestAudioMode>(() =>
+    parseRestAudioMode(initial.restAudioMode, Boolean(initial.restMuted)),
+  )
+  const [wakeLockEnabled, setWakeLockEnabled] = useState(initial.wakeLockEnabled !== false)
   const [daily, setDaily] = useState<DailyState>(() => dailyFromAppData(initial))
 
   useEffect(() => {
@@ -74,11 +81,14 @@ export default function App() {
       draft,
       sessionClock: draft ? sessionClock : null,
       restTimer: draft ? restTimer : null,
-      restMuted,
+      restMuted: restAudioMode === 'mute',
       restEnabled,
+      restAudioMode,
+      wakeLockEnabled,
       ...daily,
+      templates,
     })
-  }, [workouts, draft, sessionClock, restTimer, restMuted, restEnabled, daily])
+  }, [workouts, draft, sessionClock, restTimer, restAudioMode, restEnabled, wakeLockEnabled, daily, templates])
 
   useEffect(() => {
     if (!toast) return
@@ -91,13 +101,14 @@ export default function App() {
   const startWorkout = (group: Exclude<MuscleGroup, '其他'>) => {
     if (draft && !window.confirm('已有进行中的训练，开始新训练会覆盖当前草稿。继续？')) return
     unlockRestAudio()
+    setWakeLockEnabled(true)
     const latest = new Map<string, (typeof workouts)[number]['exercises'][number]>()
-    const probe = createWorkoutFromTemplate(group, new Map(), exerciseKey)
+    const probe = createWorkoutFromTemplate(group, new Map(), exerciseKey, templates)
     for (const exercise of probe.exercises) {
       const previous = findPreviousExercise(workouts, probe, exercise.name, exercise.equipment)
       if (previous) latest.set(exerciseKey(exercise.name, exercise.equipment), previous.exercise)
     }
-    const workout = createWorkoutFromTemplate(group, latest, exerciseKey)
+    const workout = createWorkoutFromTemplate(group, latest, exerciseKey, templates)
     setDraft(workout)
     setSessionClock(startSessionClock(workout.id))
     setRestTimer(null)
@@ -114,14 +125,30 @@ export default function App() {
     return true
   }
 
-  const handleImportText = (text: string) => {
+  const handleImportText = (text: string, mode: ImportMode) => {
     try {
       const payload = parseImportJson(text)
-      const merged = mergeWorkoutsById(workouts, payload.workouts)
+      if (mode === 'overwrite') {
+        setWorkouts(replaceWorkouts(payload.workouts))
+        setDaily((current) => {
+          const incoming = parseDailyState(payload, false)
+          return {
+            habits: payload.habits !== undefined ? incoming.habits : current.habits,
+            dailyLogs: payload.dailyLogs !== undefined ? incoming.dailyLogs : current.dailyLogs,
+            measurements: payload.measurements !== undefined ? incoming.measurements : current.measurements,
+            goals: payload.goals !== undefined ? incoming.goals : current.goals,
+            healthLogs: payload.healthLogs !== undefined ? incoming.healthLogs : current.healthLogs,
+          }
+        })
+        setImportOpen(false)
+        showToast(`已全量覆盖：现有 ${payload.workouts.length} 条训练记录`)
+        return
+      }
+      const merged = smartMergeWorkouts(workouts, payload.workouts)
       setWorkouts(sortWorkouts(merged.workouts))
       setDaily((current) => mergeDailyImport(current, payload))
       setImportOpen(false)
-      showToast(`导入完成：新增 ${merged.added} 条，跳过重复 ${merged.skipped} 条`)
+      showToast(`智能合并完成：新增 ${merged.added} 条，跳过重复 ${merged.skipped} 条`)
     } catch (error) {
       showToast(error instanceof ImportError ? error.message : '导入失败')
     }
@@ -136,7 +163,8 @@ export default function App() {
           workout={activeWorkout}
           history={workouts}
           restEnabled={restEnabled}
-          restMuted={restMuted}
+          restAudioMode={restAudioMode}
+          wakeLockEnabled={wakeLockEnabled}
           sessionClock={editing ? null : sessionClock}
           restTimer={editing ? null : restTimer}
           editing={Boolean(editing)}
@@ -146,7 +174,8 @@ export default function App() {
           }}
           onSessionClockChange={setSessionClock}
           onRestTimerChange={setRestTimer}
-          onRestMutedChange={setRestMuted}
+          onRestAudioModeChange={setRestAudioMode}
+          onWakeLockEnabledChange={setWakeLockEnabled}
           onEnsureSessionClock={() => {
             if (!draft) return
             setSessionClock((current) => ensureSessionClock(current, draft.id))
@@ -189,6 +218,7 @@ export default function App() {
               onStart={startWorkout}
               onResume={() => undefined}
               onImport={() => setImportOpen(true)}
+              onEditTemplates={() => setTemplatesOpen(true)}
             />
           ) : null}
           {tab === 'daily' ? (
@@ -250,6 +280,14 @@ export default function App() {
       )}
 
       {importOpen ? <ImportModal onClose={() => setImportOpen(false)} onImportText={handleImportText} /> : null}
+
+      {templatesOpen ? (
+        <TemplateEditor
+          templates={templates}
+          onChange={setTemplates}
+          onClose={() => setTemplatesOpen(false)}
+        />
+      ) : null}
 
       {toast ? (
         <div className="fixed top-[calc(12px+var(--safe-top))] right-4 left-4 z-50 rounded-2xl bg-teal-300 px-4 py-3 text-center font-bold text-teal-950">

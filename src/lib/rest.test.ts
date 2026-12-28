@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import { EXERCISE_LIBRARY } from './exercises'
 import { TEMPLATES } from './templates'
 import {
   durationMinutesFromElapsed,
+  exerciseCompleteSpeech,
   formatMmSs,
   formatOvertime,
   formatSessionClock,
+  nextIncompleteSetNumber,
+  nextRestCue,
   recommendRest,
   remainingSeconds,
   resolveRestSeconds,
+  restAdviceLabel,
+  restDoneSpeech,
   restProgress,
+  tenSecondSpeech,
 } from './rest'
 import {
   pauseSessionClock,
@@ -18,94 +25,48 @@ import {
 } from './sessionClock'
 
 describe('per-exercise rest recommendations', () => {
-  it('maps heavy compound lifts to 180 seconds', () => {
-    for (const name of [
-      '深蹲',
-      '杠铃颈后深蹲',
-      '泽奇深蹲',
-      '硬拉',
-      '罗马尼亚硬拉',
-      '平板杠铃卧推',
-      '杠铃卧推',
-      '负重引体',
-      '引体向上',
-      '杠铃划船',
-      '杠铃深蹲',
-      '自重引体',
-    ]) {
-      const rec = recommendRest(name)
-      expect(rec.tier).toBe('heavy')
-      expect(rec.defaultSeconds).toBe(180)
-      expect(rec.rangeLabel).toBe('2.5–3 分钟')
+  it('gives every library exercise its own rest seconds and tier label', () => {
+    expect(EXERCISE_LIBRARY).toHaveLength(69)
+    for (const exercise of EXERCISE_LIBRARY) {
+      const rec = recommendRest(exercise.name)
+      expect(rec.defaultSeconds).toBe(exercise.restSeconds)
+      expect(rec.tier).toBe(exercise.restTier)
+      expect(rec.label).toBe(exercise.restLabel)
+      expect(resolveRestSeconds(exercise)).toBe(exercise.restSeconds)
+      expect(restAdviceLabel(exercise)).toBe(`建议休 ${exercise.restSeconds}s · ${exercise.restLabel}`)
     }
   })
 
-  it('maps medium compounds and machines to 120 seconds', () => {
-    for (const name of [
-      '上斜哑铃卧推',
-      '坐姿哑铃推肩',
-      '哑铃推举',
-      '高位下拉',
-      '坐姿划船',
-      '单臂哑铃划船',
-      '腿举',
-      '倒蹬',
-      '箭步蹲',
-      '腿弯举',
-      '器械推胸',
-    ]) {
-      const rec = recommendRest(name)
-      expect(rec.tier).toBe('medium')
-      expect(rec.defaultSeconds).toBe(120)
-      expect(rec.rangeLabel).toBe('1.5–2 分钟')
-    }
+  it('uses 180 seconds for heavy lower-body compounds and 60 seconds for pec-deck isolation', () => {
+    expect(recommendRest('杠铃深蹲').defaultSeconds).toBe(180)
+    expect(recommendRest('杠铃深蹲').label).toBe('重型复合')
+    expect(recommendRest('硬拉').defaultSeconds).toBe(180)
+    expect(recommendRest('倒蹬腿举').defaultSeconds).toBe(180)
+    expect(recommendRest('保加利亚分腿蹲').defaultSeconds).toBe(180)
+    expect(recommendRest('蝴蝶机夹胸').defaultSeconds).toBe(60)
+    expect(recommendRest('蝴蝶机').defaultSeconds).toBe(60)
+    expect(recommendRest('蝴蝶机夹胸').label).toBe('孤立动作')
   })
 
-  it('maps isolation and small-muscle work to 75 seconds', () => {
-    for (const name of [
-      '哑铃侧平举',
-      '绳索侧平举',
-      '单臂绳索侧平举',
-      '蝴蝶机夹胸',
-      '反向蝴蝶机',
-      '俯身反向飞鸟',
-      '绳索面拉',
-      '腿屈伸',
-      '二头弯举',
-      '三头下压',
-      '直臂下压',
-      '提踵',
-      '龙门架夹胸',
-      '蝴蝶机',
-    ]) {
-      const rec = recommendRest(name)
-      expect(rec.tier).toBe('isolation')
-      expect(rec.defaultSeconds).toBe(75)
-      expect(rec.rangeLabel).toBe('60–90 秒')
-    }
+  it('maps upper compounds, machines, isolation, and cardio to their own bands', () => {
+    expect(recommendRest('杠铃卧推').defaultSeconds).toBe(150)
+    expect(recommendRest('上斜哑铃卧推').defaultSeconds).toBe(120)
+    expect(recommendRest('自重引体向上').defaultSeconds).toBe(150)
+    expect(recommendRest('坐姿划船').defaultSeconds).toBe(120)
+    expect(recommendRest('高位下拉').defaultSeconds).toBe(90)
+    expect(recommendRest('器械推胸').defaultSeconds).toBe(90)
+    expect(recommendRest('坐姿腿弯举').defaultSeconds).toBe(90)
+    expect(recommendRest('坐姿腿屈伸').defaultSeconds).toBe(90)
+    expect(recommendRest('哑铃侧平举').defaultSeconds).toBe(60)
+    expect(recommendRest('卷腹').defaultSeconds).toBe(60)
+    expect(recommendRest('坡度快走').tier).toBe('cardio')
+    expect(recommendRest('坡度快走').defaultSeconds).toBe(45)
   })
 
-  it('classifies every built-in template exercise', () => {
-    const expected: Record<string, number> = {
-      杠铃卧推: 180,
-      上斜哑铃卧推: 120,
-      龙门架夹胸: 75,
-      蝴蝶机: 75,
-      自重引体: 180,
-      坐姿划船: 120,
-      高位下拉: 120,
-      反向蝴蝶机: 75,
-      哑铃推举: 120,
-      哑铃侧平举: 75,
-      绳索面拉: 75,
-      杠铃深蹲: 180,
-      腿举: 120,
-      腿弯举: 120,
-      提踵: 75,
-    }
+  it('classifies every built-in template exercise from the library defaults', () => {
     for (const exercises of Object.values(TEMPLATES)) {
       for (const exercise of exercises) {
-        expect(resolveRestSeconds(exercise)).toBe(expected[exercise.name])
+        expect(resolveRestSeconds(exercise)).toBe(recommendRest(exercise.name).defaultSeconds)
       }
     }
   })
@@ -114,18 +75,36 @@ describe('per-exercise rest recommendations', () => {
     const rec = recommendRest('自定义动作甲')
     expect(rec.tier).toBe('fallback')
     expect(rec.defaultSeconds).toBe(90)
-    expect(rec.rangeLabel).toBe('90–120 秒')
   })
 
   it('prefers a per-exercise restSeconds override', () => {
-    expect(resolveRestSeconds({ name: '杠铃卧推', restSeconds: 150 })).toBe(150)
-    expect(resolveRestSeconds({ name: '杠铃卧推' })).toBe(180)
+    expect(resolveRestSeconds({ name: '杠铃卧推', restSeconds: 90 })).toBe(90)
+    expect(resolveRestSeconds({ name: '杠铃卧推' })).toBe(150)
+  })
+})
+
+describe('rest countdown cues', () => {
+  it('fires the 10-second warning once, then the done cue at zero', () => {
+    expect(nextRestCue(11, false, false)).toBe('none')
+    expect(nextRestCue(10, false, false)).toBe('ten')
+    expect(nextRestCue(10, true, false)).toBe('none')
+    expect(nextRestCue(1, true, false)).toBe('none')
+    expect(nextRestCue(0, true, false)).toBe('done')
+    expect(nextRestCue(0, true, true)).toBe('none')
   })
 
-  it('does not treat incline dumbbell press as a heavy barbell press', () => {
-    expect(recommendRest('上斜哑铃卧推').tier).toBe('medium')
-    expect(recommendRest('杠铃划船').tier).toBe('heavy')
-    expect(recommendRest('坐姿划船').tier).toBe('medium')
+  it('does not start another rest when every set of the exercise is done', () => {
+    expect(nextIncompleteSetNumber([{ completed: false }, { completed: false }, { completed: false }], 0)).toBe(2)
+    expect(nextIncompleteSetNumber([{ completed: false }, { completed: false }, { completed: false }], 1)).toBe(3)
+    expect(nextIncompleteSetNumber([{ completed: true }, { completed: true }, { completed: false }], 2)).toBeNull()
+    expect(nextIncompleteSetNumber([{ completed: false }, { completed: true }, { completed: true }], 2)).toBe(1)
+  })
+
+  it('builds Chinese coach lines for warning, next set, and exercise completion', () => {
+    expect(tenSecondSpeech()).toBe('还有十秒，准备下一组')
+    expect(restDoneSpeech('杠铃深蹲', 3)).toBe('休息结束，开始第 3 组杠铃深蹲')
+    expect(restDoneSpeech('杠铃深蹲', null)).toBe('这组练完了，这个动作全部完成！')
+    expect(exerciseCompleteSpeech()).toContain('全部完成')
   })
 })
 

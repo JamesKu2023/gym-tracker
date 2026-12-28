@@ -3,23 +3,39 @@ import type {
   Exercise,
   ExerciseMode,
   MuscleGroup,
+  RestAudioMode,
   RestTimerState,
   SessionClock,
   Workout,
   WorkoutSet,
 } from '../types'
 import { MODE_LABELS, MUSCLE_GROUPS } from '../types'
-import { unlockRestAudio, playRestChime, vibrateRestDone } from '../lib/audio'
+import {
+  cycleRestAudioMode,
+  playCoachCue,
+  previewCoachCues,
+  unlockRestAudio,
+  vibrateRestDone,
+} from '../lib/audio'
 import { exerciseProgress, findPreviousExercise, sessionProgress } from '../lib/compare'
 import { uid } from '../lib/ids'
 import {
   REST_PRESETS,
   adjustRestEndsAt,
+  exerciseCompleteSpeech,
+  nextIncompleteSetNumber,
+  nextRestCue,
   recommendRest,
   remainingSeconds,
   resolveRestSeconds,
+  restAdviceLabel,
+  restDoneSpeech,
+  tenSecondSpeech,
 } from '../lib/rest'
+import { releaseScreenWakeLock, requestScreenWakeLock, wakeLockActive } from '../lib/wakeLock'
 import { emptySet } from '../lib/templates'
+import type { LibraryExercise } from '../lib/exercises'
+import { ExercisePicker } from './ExercisePicker'
 import {
   exerciseCompletedReps,
   exerciseMetric,
@@ -37,7 +53,8 @@ interface WorkoutViewProps {
   workout: Workout
   history: Workout[]
   restEnabled: boolean
-  restMuted: boolean
+  restAudioMode: RestAudioMode
+  wakeLockEnabled: boolean
   sessionClock: SessionClock | null
   restTimer: RestTimerState | null
   onChange: (workout: Workout) => void
@@ -45,7 +62,8 @@ interface WorkoutViewProps {
   onCancel: () => void
   onSessionClockChange: (clock: SessionClock | null) => void
   onRestTimerChange: (timer: RestTimerState | null) => void
-  onRestMutedChange: (muted: boolean) => void
+  onRestAudioModeChange: (mode: RestAudioMode) => void
+  onWakeLockEnabledChange: (enabled: boolean) => void
   onEnsureSessionClock: () => void
   editing?: boolean
 }
@@ -101,7 +119,8 @@ export function WorkoutView({
   workout,
   history,
   restEnabled,
-  restMuted,
+  restAudioMode,
+  wakeLockEnabled,
   sessionClock,
   restTimer,
   onChange,
@@ -109,27 +128,66 @@ export function WorkoutView({
   onCancel,
   onSessionClockChange,
   onRestTimerChange,
-  onRestMutedChange,
+  onRestAudioModeChange,
+  onWakeLockEnabledChange,
   onEnsureSessionClock,
   editing = false,
 }: WorkoutViewProps) {
-  const [customName, setCustomName] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [wakeHeld, setWakeHeld] = useState(false)
+  const [completeHint, setCompleteHint] = useState('')
   const now = useNow()
   const sessionBadge = sessionProgress(history, workout)
   const totalVolume = workoutVolume(workout)
   const activeRest = restTimer && restTimer.workoutId === workout.id ? restTimer : null
-  const alertedRestKey = useRef<string | null>(null)
+  const cueKey = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!activeRest || activeRest.alerted) return
-    if (remainingSeconds(activeRest.endsAt, now) > 0) return
-    const key = `${activeRest.exerciseId}-${activeRest.startedAt}-${activeRest.endsAt}`
-    if (alertedRestKey.current === key) return
-    alertedRestKey.current = key
-    if (!restMuted) playRestChime()
+    if (!wakeLockEnabled || editing) {
+      void releaseScreenWakeLock().then(() => setWakeHeld(false))
+      return
+    }
+    const acquire = () => {
+      void requestScreenWakeLock().then((ok) => setWakeHeld(ok && wakeLockActive()))
+    }
+    acquire()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') acquire()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', acquire)
+    window.addEventListener('pageshow', acquire)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', acquire)
+      window.removeEventListener('pageshow', acquire)
+      void releaseScreenWakeLock()
+    }
+  }, [wakeLockEnabled, editing, workout.id])
+
+  useEffect(() => {
+    if (!completeHint) return
+    const timer = window.setTimeout(() => setCompleteHint(''), 3200)
+    return () => window.clearTimeout(timer)
+  }, [completeHint])
+
+  useEffect(() => {
+    if (!activeRest) return
+    const remaining = remainingSeconds(activeRest.endsAt, now)
+    const cue = nextRestCue(remaining, Boolean(activeRest.warnedTen), activeRest.alerted)
+    if (cue === 'none') return
+    const key = `${activeRest.exerciseId}-${activeRest.startedAt}-${activeRest.endsAt}-${cue}`
+    if (cueKey.current === key) return
+    cueKey.current = key
+    if (cue === 'ten') {
+      playCoachCue('ten', restAudioMode, tenSecondSpeech())
+      onRestTimerChange({ ...activeRest, warnedTen: true })
+      return
+    }
+    playCoachCue('done', restAudioMode, restDoneSpeech(activeRest.exerciseName, activeRest.nextSetNumber))
     vibrateRestDone()
-    onRestTimerChange({ ...activeRest, alerted: true })
-  }, [activeRest, now, onRestTimerChange, restMuted])
+    onRestTimerChange({ ...activeRest, alerted: true, warnedTen: true })
+  }, [activeRest, now, onRestTimerChange, restAudioMode])
 
   const update = (patch: Partial<Workout>) => onChange({ ...cloneWorkout(workout), ...patch })
 
@@ -148,9 +206,17 @@ export function WorkoutView({
     }))
   }
 
-  const startRestFor = (exercise: Exercise) => {
+  const startRestFor = (exercise: Exercise, completedIndex: number) => {
     unlockRestAudio()
     if (!editing) onEnsureSessionClock()
+    const nextSetNumber = nextIncompleteSetNumber(exercise.sets, completedIndex)
+    if (nextSetNumber == null) {
+      playCoachCue('complete', restAudioMode, exerciseCompleteSpeech())
+      onRestTimerChange(null)
+      setCompleteHint(`${exercise.name} 全部完成！`)
+      return
+    }
+    setCompleteHint('')
     if (!restEnabled) return
     const durationSeconds = resolveRestSeconds(exercise)
     const startedAt = Date.now()
@@ -162,22 +228,37 @@ export function WorkoutView({
       startedAt,
       endsAt: startedAt + durationSeconds * 1000,
       alerted: false,
+      warnedTen: durationSeconds <= 10,
+      nextSetNumber,
     })
   }
 
-  const addCustom = () => {
-    const name = customName.trim()
-    if (!name) return
+  const addExercise = (exercise: {
+    name: string
+    equipment: string
+    mode: Exercise['mode']
+    restSeconds?: number
+  }) => {
     const next = cloneWorkout(workout)
     next.exercises.push({
       id: uid('ex'),
-      name,
-      equipment: '',
-      mode: 'machine',
+      name: exercise.name,
+      equipment: exercise.equipment,
+      mode: exercise.mode,
       sets: [emptySet(), emptySet(), emptySet()],
+      ...(exercise.restSeconds ? { restSeconds: exercise.restSeconds } : {}),
     })
     onChange(next)
-    setCustomName('')
+    setPickerOpen(false)
+  }
+
+  const addFromLibrary = (exercise: LibraryExercise) => {
+    addExercise({
+      name: exercise.name,
+      equipment: exercise.equipment,
+      mode: exercise.mode,
+      restSeconds: exercise.restSeconds,
+    })
   }
 
   return (
@@ -206,7 +287,10 @@ export function WorkoutView({
           now={now}
           clock={sessionClock}
           restTimer={activeRest}
-          restMuted={restMuted}
+          restAudioMode={restAudioMode}
+          wakeLockEnabled={wakeLockEnabled}
+          wakeLockActive={wakeHeld}
+          completeHint={completeHint}
           editing={editing}
           onTogglePause={() => {
             unlockRestAudio()
@@ -234,6 +318,7 @@ export function WorkoutView({
               ...activeRest,
               endsAt,
               alerted: remainingSeconds(endsAt, Date.now()) <= 0 ? activeRest.alerted : false,
+              warnedTen: remainingSeconds(endsAt, Date.now()) <= 10 ? activeRest.warnedTen : false,
             })
           }}
           onResetRest={() => {
@@ -245,12 +330,18 @@ export function WorkoutView({
               startedAt,
               endsAt: startedAt + activeRest.durationSeconds * 1000,
               alerted: false,
+              warnedTen: activeRest.durationSeconds <= 10,
             })
           }}
           onSkipRest={() => onRestTimerChange(null)}
-          onToggleMute={() => {
+          onCycleAudioMode={() => {
             unlockRestAudio()
-            onRestMutedChange(!restMuted)
+            onRestAudioModeChange(cycleRestAudioMode(restAudioMode))
+          }}
+          onPreviewCue={() => previewCoachCues(restAudioMode)}
+          onToggleWakeLock={() => {
+            unlockRestAudio()
+            onWakeLockEnabledChange(!wakeLockEnabled)
           }}
         />
       </div>
@@ -301,13 +392,14 @@ export function WorkoutView({
             />
           </label>
         </div>
+        <p className="muted mt-3 text-xs">正式组建议保留余力 RIR 2–3，不盲目力竭。末尾可选 15–20 分钟坡度快走。</p>
         <label className="mt-3 block text-sm">
           <span className="muted mb-1 block">有氧备注</span>
           <input
             type="text"
             value={workout.cardioNote}
             onChange={(event) => update({ cardioNote: event.target.value })}
-            placeholder="例如 快走20分钟"
+            placeholder="例如 坡度快走 15–20 分钟"
           />
         </label>
         <label className="mt-3 block text-sm">
@@ -329,7 +421,7 @@ export function WorkoutView({
           history={history}
           onUpdate={(updater) => updateExercise(exercise.id, updater)}
           onBump={(index, patch) => bumpSet(exercise.id, index, patch)}
-          onCompleted={() => startRestFor(exercise)}
+          onCompleted={(setIndex) => startRestFor(exercise, setIndex)}
           onRemove={() => {
             const next = cloneWorkout(workout)
             next.exercises = next.exercises.filter((item) => item.id !== exercise.id)
@@ -339,19 +431,22 @@ export function WorkoutView({
       ))}
 
       <section className="card mb-3 p-4">
-        <div className="mb-2 font-bold">添加自定义动作</div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={customName}
-            onChange={(event) => setCustomName(event.target.value)}
-            placeholder="动作名称"
-          />
-          <button className="btn btn-primary shrink-0" onClick={addCustom}>
-            添加
-          </button>
-        </div>
+        <div className="mb-2 font-bold">添加动作</div>
+        <p className="muted mb-3 text-sm">从常见动作库搜索或按肌群点选，不必每次手打名称。</p>
+        <button className="btn btn-primary w-full py-3" onClick={() => setPickerOpen(true)}>
+          搜索 / 选择常见动作
+        </button>
       </section>
+
+      {pickerOpen ? (
+        <ExercisePicker
+          title="添加动作"
+          confirmLabel="加入训练"
+          onClose={() => setPickerOpen(false)}
+          onPick={addFromLibrary}
+          onCustom={(name) => addExercise({ name, equipment: '', mode: 'machine' })}
+        />
+      ) : null}
 
       <div className="fixed right-0 bottom-0 left-0 z-20 px-4 pb-[calc(10px+var(--safe-bottom))]">
         <div className="card flex items-center justify-between gap-3 px-4 py-3">
@@ -380,7 +475,7 @@ function ExerciseCard({
   history: Workout[]
   onUpdate: (updater: (exercise: Exercise) => Exercise) => void
   onBump: (index: number, patch: Partial<WorkoutSet>) => void
-  onCompleted: () => void
+  onCompleted: (setIndex: number) => void
   onRemove: () => void
 }) {
   const previous = findPreviousExercise(history, workout, exercise.name, exercise.equipment)
@@ -392,6 +487,7 @@ function ExerciseCard({
   const prevMetric = previous ? exerciseMetric(previous.exercise) : null
   const recommendation = recommendRest(exercise.name)
   const restSeconds = resolveRestSeconds(exercise)
+  const advice = restAdviceLabel(exercise)
 
   const previousText = useMemo(() => {
     if (!previous) return '首次记录，完成后会成为对比基准'
@@ -417,9 +513,11 @@ function ExerciseCard({
       </div>
 
       <div className="rest-recommend mb-3">
-        <div className="text-sm font-bold">推荐组间 {recommendation.rangeLabel}</div>
+        <div className="text-sm font-bold">{advice}</div>
         <div className="muted mt-1 text-xs">
-          {recommendation.label} · 当前计时 {restSeconds} 秒
+          {recommendation.rangeLabel}
+          {recommendation.tier === 'cardio' ? ' · 可连续完成' : ''}
+          {` · 当前计时 ${restSeconds} 秒`}
         </div>
         <div className="rest-presets mt-2">
           {REST_PRESETS.map((seconds) => (
@@ -474,36 +572,39 @@ function ExerciseCard({
       </div>
 
       {exercise.sets.map((set, index) => (
-        <div key={index} className="mb-3 rounded-2xl border border-white/5 p-3">
+        <div key={index} className={`set-row mb-3 ${set.completed ? 'set-row-done' : 'set-row-todo'}`}>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="font-bold">第 {index + 1} 组</div>
-            <div className="flex gap-2">
-              {index > 0 ? (
-                <button
-                  className="btn btn-ghost px-3 py-2 text-sm"
-                  onClick={() => {
-                    const previousSet = exercise.sets[index - 1]
-                    if (!previousSet) return
-                    onBump(index, {
-                      weightKg: previousSet.weightKg,
-                      reps: previousSet.reps,
-                    })
-                  }}
-                >
-                  复制上组
-                </button>
-              ) : null}
+            <div className="font-black">
+              第 {index + 1} 组
+              <span className={`set-status ${set.completed ? 'done' : 'todo'}`}>
+                {set.completed ? '已完成' : '未完成'}
+              </span>
+            </div>
+            {index > 0 ? (
               <button
-                className={`btn ${set.completed ? 'btn-primary' : 'btn-ghost'}`}
+                className="btn btn-ghost px-3 py-2 text-sm"
                 onClick={() => {
-                  onBump(index, { completed: !set.completed })
-                  if (!set.completed) onCompleted()
+                  const previousSet = exercise.sets[index - 1]
+                  if (!previousSet) return
+                  onBump(index, {
+                    weightKg: previousSet.weightKg,
+                    reps: previousSet.reps,
+                  })
                 }}
               >
-                {set.completed ? '已完成' : '打勾'}
+                复制上组
               </button>
-            </div>
+            ) : null}
           </div>
+          <button
+            className={`set-check-btn ${set.completed ? 'done' : 'todo'}`}
+            onClick={() => {
+              onBump(index, { completed: !set.completed })
+              if (!set.completed) onCompleted(index)
+            }}
+          >
+            {set.completed ? '已完成 ✓' : '未完成 · 点此打勾'}
+          </button>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <div className="muted mb-1 text-xs">

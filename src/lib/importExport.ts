@@ -128,26 +128,70 @@ export function parseImportJson(text: string): ExportPayload {
   return result
 }
 
+function sortWorkouts(workouts: Workout[]): Workout[] {
+  return [...workouts].sort((a, b) => {
+    const dateCmp = b.date.localeCompare(a.date)
+    return dateCmp !== 0 ? dateCmp : b.id.localeCompare(a.id)
+  })
+}
+
+export function workoutDateGroupKey(workout: Pick<Workout, 'date' | 'muscleGroup'>): string {
+  return `${workout.date}|${workout.muscleGroup}`
+}
+
 export function mergeWorkoutsById(
   existing: Workout[],
   incoming: Workout[],
 ): { workouts: Workout[]; added: number; skipped: number } {
+  return smartMergeWorkouts(existing, incoming)
+}
+
+export function smartMergeWorkouts(
+  existing: Workout[],
+  incoming: Workout[],
+): { workouts: Workout[]; added: number; skipped: number } {
   const map = new Map(existing.map((workout) => [workout.id, workout]))
+  const dateGroups = new Set(existing.map((workout) => workoutDateGroupKey(workout)))
   let added = 0
   let skipped = 0
   for (const workout of incoming) {
-    if (map.has(workout.id)) {
+    if (map.has(workout.id) || dateGroups.has(workoutDateGroupKey(workout))) {
       skipped += 1
       continue
     }
     map.set(workout.id, workout)
+    dateGroups.add(workoutDateGroupKey(workout))
     added += 1
   }
-  const workouts = [...map.values()].sort((a, b) => {
-    const dateCmp = b.date.localeCompare(a.date)
-    return dateCmp !== 0 ? dateCmp : b.id.localeCompare(a.id)
-  })
-  return { workouts, added, skipped }
+  return { workouts: sortWorkouts([...map.values()]), added, skipped }
+}
+
+export function replaceWorkouts(incoming: Workout[]): Workout[] {
+  const map = new Map<string, Workout>()
+  for (const workout of incoming) map.set(workout.id, workout)
+  return sortWorkouts([...map.values()])
+}
+
+export interface WorkoutCoverage {
+  count: number
+  startDate: string | null
+  endDate: string | null
+  label: string
+}
+
+export function workoutCoverage(workouts: Workout[]): WorkoutCoverage {
+  if (workouts.length === 0) {
+    return { count: 0, startDate: null, endDate: null, label: '共 0 次 · 暂无日期范围' }
+  }
+  const dates = workouts.map((workout) => workout.date).sort((a, b) => a.localeCompare(b))
+  const startDate = dates[0] ?? null
+  const endDate = dates[dates.length - 1] ?? null
+  return {
+    count: workouts.length,
+    startDate,
+    endDate,
+    label: `共 ${workouts.length} 次 · ${startDate} 至 ${endDate}`,
+  }
 }
 
 export function buildExportPayload(
