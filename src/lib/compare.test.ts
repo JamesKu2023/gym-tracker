@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Workout } from '../types'
 import {
+  compareExerciseToPrevious,
   exerciseKey,
   exerciseProgress,
   findPreviousExercise,
@@ -211,5 +212,96 @@ describe('progress/regression percentage', () => {
     })
     expect(exerciseProgress(history, current, current.exercises[0]!).label).toBe('待完成')
     expect(sessionProgress(history, current).label).toBe('待完成')
+  })
+})
+
+describe('quantitative exercise comparison', () => {
+  it('compares volume, set count, and reps against the previous session of the same exercise', () => {
+    const history: Workout[] = [
+      workout({
+        id: 'w-prev',
+        date: '2026-12-11',
+        muscleGroup: '胸',
+        exercises: [
+          {
+            id: 'ex-prev',
+            name: '杠铃卧推',
+            equipment: '',
+            mode: 'barbell',
+            sets: [
+              { weightKg: 50, reps: 10, rir: 2, completed: true },
+              { weightKg: 50, reps: 8, rir: 2, completed: true },
+            ],
+          },
+        ],
+      }),
+    ]
+    const current = workout({
+      id: 'w-now',
+      date: '2026-12-18',
+      muscleGroup: '胸',
+      exercises: [
+        {
+          id: 'ex-now',
+          name: '杠铃卧推',
+          equipment: '',
+          mode: 'barbell',
+          sets: [
+            { weightKg: 52.5, reps: 10, rir: 2, completed: true },
+            { weightKg: 52.5, reps: 8, rir: 2, completed: true },
+            { weightKg: 52.5, reps: 6, rir: 2, completed: true },
+          ],
+        },
+      ],
+    })
+
+    const compared = compareExerciseToPrevious(history, current, current.exercises[0]!)
+    expect(compared.previousDate).toBe('2026-12-11')
+    expect(compared.volume.previous).toBe(900)
+    expect(compared.volume.current).toBe(1260)
+    expect(compared.volume.delta).toBe(360)
+    expect(compared.volume.direction).toBe('up')
+    expect(compared.sets.previous).toBe(2)
+    expect(compared.sets.current).toBe(3)
+    expect(compared.sets.delta).toBe(1)
+    expect(compared.reps.previous).toBe(18)
+    expect(compared.reps.current).toBe(24)
+    expect(compared.reps.delta).toBe(6)
+  })
+
+  it('marks equal volume, sets, and reps as unchanged', () => {
+    const history: Workout[] = [
+      workout({
+        id: 'w-prev',
+        date: '2026-12-11',
+        exercises: [
+          {
+            id: 'ex-prev',
+            name: '坐姿划船',
+            equipment: '',
+            mode: 'machine',
+            sets: [{ weightKg: 40, reps: 12, rir: 2, completed: true }],
+          },
+        ],
+      }),
+    ]
+    const current = workout({
+      id: 'w-now',
+      date: '2026-12-18',
+      exercises: [
+        {
+          id: 'ex-now',
+          name: '坐姿划船',
+          equipment: '',
+          mode: 'machine',
+          sets: [{ weightKg: 40, reps: 12, rir: 2, completed: true }],
+        },
+      ],
+    })
+    const compared = compareExerciseToPrevious(history, current, current.exercises[0]!)
+    expect(compared.volume.direction).toBe('same')
+    expect(compared.sets.direction).toBe('same')
+    expect(compared.reps.direction).toBe('same')
+    expect(compared.volume.delta).toBe(0)
   })
 })

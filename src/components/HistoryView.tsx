@@ -2,7 +2,8 @@ import { formatDisplayDate, weekdayLabel } from '../lib/ids'
 import { sessionProgress } from '../lib/compare'
 import { workoutCoverage } from '../lib/importExport'
 import { formatVolume, workoutVolume } from '../lib/volume'
-import type { Workout } from '../types'
+import { cardioSummaryLine, isCardioWorkout, watchSummaryLine } from '../lib/workoutKind'
+import { CARDIO_ACTIVITY_LABELS, type Workout } from '../types'
 import { Badge } from './Badge'
 
 interface HistoryViewProps {
@@ -57,13 +58,25 @@ export function HistoryView({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-lg font-black">
-                      {workout.muscleGroup} · {formatDisplayDate(workout.date)} 周
+                      {isCardioWorkout(workout)
+                        ? CARDIO_ACTIVITY_LABELS[workout.cardio?.activity ?? 'other']
+                        : workout.muscleGroup}{' '}
+                      · {formatDisplayDate(workout.date)} 周
                       {weekdayLabel(workout.date)}
                     </div>
                     <div className="muted text-sm">
-                      {workout.exercises.length} 个动作 · 容量 {formatVolume(workoutVolume(workout))}
-                      {workout.durationMinutes ? ` · ${workout.durationMinutes} 分钟` : ''}
+                      {isCardioWorkout(workout)
+                        ? cardioSummaryLine(workout.cardio) || `${workout.durationMinutes || 0} 分钟`
+                        : `${workout.exercises.length} 个动作 · 容量 ${formatVolume(workoutVolume(workout))}${
+                            workout.durationMinutes ? ` · ${workout.durationMinutes} 分钟` : ''
+                          }`}
                     </div>
+                    {workout.watch ? (
+                      <div className="mt-1 text-xs text-teal-300">手表 {watchSummaryLine(workout.watch)}</div>
+                    ) : null}
+                    {workout.autoClosed ? (
+                      <div className="mt-1 text-xs text-amber-300">本次为自动结束并保存</div>
+                    ) : null}
                   </div>
                   <Badge badge={sessionProgress(workouts, workout)} />
                 </div>
