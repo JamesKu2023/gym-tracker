@@ -2,7 +2,13 @@ import type { CardioActivity, CardioMetrics, RestAudioMode, SessionClock, Workou
 import { CARDIO_ACTIVITIES, CARDIO_ACTIVITY_LABELS } from '../types'
 import { cycleRestAudioMode } from '../lib/audio'
 import { compareCardioToPrevious } from '../lib/compare'
-import { activityUsesIncline, activityUsesPace, parsePaceMinPerKm, speedFromPace } from '../lib/cardio'
+import {
+  activityUsesIncline,
+  activityUsesPace,
+  isCompletePaceInput,
+  parsePaceMinPerKm,
+  speedFromPace,
+} from '../lib/cardio'
 import { formatPace, watchSummaryLine } from '../lib/workoutKind'
 import { CompareRows } from './CompareRows'
 import { SessionRestBar } from './SessionRestBar'
@@ -61,6 +67,15 @@ export function CardioView({
   const cardio = workout.cardio
   const compared = compareCardioToPrevious(history, workout)
   const activity = cardio?.activity ?? 'treadmill'
+  const [paceText, setPaceText] = useState(() =>
+    cardio?.paceMinPerKm != null ? String(cardio.paceMinPerKm) : '',
+  )
+  const [paceEditing, setPaceEditing] = useState(false)
+
+  useEffect(() => {
+    if (paceEditing) return
+    setPaceText(cardio?.paceMinPerKm != null ? String(cardio.paceMinPerKm) : '')
+  }, [cardio?.paceMinPerKm, paceEditing, workout.id])
 
   const patchCardio = (patch: Partial<CardioMetrics>) => {
     const nextCardio: CardioMetrics = {
@@ -186,9 +201,21 @@ export function CardioView({
               <input
                 type="text"
                 inputMode="decimal"
-                value={cardio?.paceMinPerKm ?? ''}
+                value={paceText}
+                onFocus={() => setPaceEditing(true)}
+                onBlur={() => {
+                  setPaceEditing(false)
+                  const pace = parsePaceMinPerKm(paceText)
+                  if (paceText.trim() && pace == null) return
+                  patchCardio({ paceMinPerKm: pace, speedKmh: speedFromPace(pace) })
+                  if (pace != null) setPaceText(paceText.includes(':') || paceText.includes("'") ? paceText.trim() : String(pace))
+                }}
                 onChange={(event) => {
-                  const pace = parsePaceMinPerKm(event.target.value)
+                  const next = event.target.value
+                  setPaceEditing(true)
+                  setPaceText(next)
+                  if (!isCompletePaceInput(next)) return
+                  const pace = parsePaceMinPerKm(next)
                   patchCardio({ paceMinPerKm: pace, speedKmh: speedFromPace(pace) })
                 }}
               />

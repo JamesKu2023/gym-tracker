@@ -3,6 +3,7 @@ import { compareCardioToPrevious } from './compare'
 import {
   createCardioWorkout,
   findPreviousCardioWorkout,
+  isCompletePaceInput,
   parseCardioMetrics,
   parsePaceMinPerKm,
 } from './cardio'
@@ -43,7 +44,14 @@ describe('cardio session fields', () => {
 
   it('parses pace written as minutes or mm:ss and keeps incline', () => {
     expect(parsePaceMinPerKm('6:30')).toBe(6.5)
+    expect(parsePaceMinPerKm('6.5')).toBe(6.5)
     expect(parsePaceMinPerKm(7)).toBe(7)
+    expect(parsePaceMinPerKm('6:')).toBeNull()
+    expect(parsePaceMinPerKm('6:3')).toBeNull()
+    expect(isCompletePaceInput('6:')).toBe(false)
+    expect(isCompletePaceInput('6:3')).toBe(false)
+    expect(isCompletePaceInput('6:30')).toBe(true)
+    expect(isCompletePaceInput('6.5')).toBe(true)
     const parsed = parseCardioMetrics({
       activity: 'treadmill',
       durationMinutes: 28,

@@ -38,7 +38,7 @@ export function parsePaceMinPerKm(raw: unknown): number | null {
   if (raw === null || raw === undefined || raw === '') return null
   if (typeof raw === 'number') return raw > 0 ? round1(raw) : null
   const text = String(raw).trim()
-  const clock = text.match(/^(\d+)\s*[:'′分]\s*(\d{1,2})/)
+  const clock = text.match(/^(\d+)\s*[:'′分]\s*(\d{2})$/)
   if (clock) {
     const minutes = Number(clock[1])
     const seconds = Number(clock[2])
@@ -46,8 +46,17 @@ export function parsePaceMinPerKm(raw: unknown): number | null {
     const value = minutes + seconds / 60
     return value > 0 ? round1(value) : null
   }
-  const n = Number(text.replace(/[^\d.]/g, ''))
+  if (!/^\d+(\.\d+)?$/.test(text)) return null
+  const n = Number(text)
   return Number.isFinite(n) && n > 0 ? round1(n) : null
+}
+
+/** True when the typed pace is complete enough to store, including in-progress clock text. */
+export function isCompletePaceInput(raw: string): boolean {
+  const text = raw.trim()
+  if (!text) return true
+  if (/^\d+(\.\d+)?$/.test(text)) return true
+  return /^\d+\s*[:'′分]\s*\d{2}$/.test(text)
 }
 
 export function paceFromSpeed(speedKmh: number | null): number | null {

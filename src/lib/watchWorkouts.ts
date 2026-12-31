@@ -74,11 +74,27 @@ function parseTimeMs(value: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null
 }
 
-function workoutWindow(workout: Workout): { start: number | null; end: number | null } {
+function workoutWindow(
+  workout: Workout,
+  now = Date.now(),
+): { start: number | null; end: number | null } {
   const start = parseTimeMs(workout.startedAt)
   const end = parseTimeMs(workout.endedAt)
+  if (start != null && end == null) return { start, end: now }
   if (start != null || end != null) return { start, end }
   return { start: null, end: null }
+}
+
+function sameStartTime(workout: Workout, watch: WatchWorkoutSummary): boolean {
+  const workoutStart = parseTimeMs(workout.startedAt)
+  const watchStart = parseTimeMs(watch.start)
+  return workoutStart != null && watchStart != null && workoutStart === watchStart
+}
+
+function clearlySameSession(workout: Workout, watch: WatchWorkoutSummary, now = Date.now()): boolean {
+  if (workout.watch?.id === watch.id) return true
+  if (sameStartTime(workout, watch)) return true
+  return windowsOverlap(workoutWindow(workout, now), watchWindow(watch))
 }
 
 function watchWindow(watch: WatchWorkoutSummary): { start: number | null; end: number | null } {
@@ -122,26 +138,17 @@ export function findWatchMatch(
   workouts: Workout[],
   draft: Workout | null,
   watch: WatchWorkoutSummary,
+  now = Date.now(),
 ): { kind: 'draft' } | { kind: 'workout'; id: string } | null {
   const pool = [...(draft ? [draft] : []), ...workouts]
-  const timed = pool.find((workout) => {
+  const match = pool.find((workout) => {
+    if (workout.watch && workout.watch.id !== watch.id) return false
     if (workout.date !== watch.date && workout.watch?.id !== watch.id) return false
-    return windowsOverlap(workoutWindow(workout), watchWindow(watch))
+    return clearlySameSession(workout, watch, now)
   })
-  if (timed) {
-    if (draft && timed.id === draft.id) return { kind: 'draft' }
-    return { kind: 'workout', id: timed.id }
-  }
-
-  if (draft && draft.date === watch.date && !draft.watch) return { kind: 'draft' }
-
-  const sameDay = workouts
-    .filter((workout) => workout.date === watch.date)
-    .sort((a, b) => b.id.localeCompare(a.id))
-  const unmatched = sameDay.find((workout) => !workout.watch)
-  if (unmatched) return { kind: 'workout', id: unmatched.id }
-  const any = sameDay[0]
-  return any ? { kind: 'workout', id: any.id } : null
+  if (!match) return null
+  if (draft && match.id === draft.id) return { kind: 'draft' }
+  return { kind: 'workout', id: match.id }
 }
 
 function fillCardioFromWatch(workout: Workout, watch: WatchWorkoutSummary): Workout {
