@@ -1,5 +1,14 @@
-import type { Exercise, ExerciseMetric, ProgressBadge, Workout } from '../types'
-import { exerciseMetric, hasCompletedSets, round1, workoutVolume } from './volume'
+import type { CardioMetrics, Exercise, ExerciseMetric, ProgressBadge, Workout } from '../types'
+import { findPreviousCardioWorkout } from './cardio'
+import { isCardioWorkout } from './workoutKind'
+import {
+  exerciseCompletedReps,
+  exerciseMetric,
+  exerciseVolume,
+  hasCompletedSets,
+  round1,
+  workoutVolume,
+} from './volume'
 
 export function exerciseKey(name: string, equipment: string): string {
   return `${name.trim()}||${(equipment ?? '').trim()}`
@@ -135,10 +144,121 @@ export function exerciseProgress(
   return progressBadge(metric.value, comparablePrevious, pr)
 }
 
+export type CompareDirection = 'up' | 'down' | 'same' | 'none'
+
+export interface MetricCompare {
+  current: number
+  previous: number | null
+  delta: number | null
+  direction: CompareDirection
+}
+
+export interface ExerciseSessionStats {
+  volume: number
+  sets: number
+  reps: number
+}
+
+export interface ExerciseSessionCompare {
+  previousDate: string | null
+  volume: MetricCompare
+  sets: MetricCompare
+  reps: MetricCompare
+}
+
+export interface CardioSessionCompare {
+  previousDate: string | null
+  durationMinutes: MetricCompare
+  distanceKm: MetricCompare
+  inclinePercent: MetricCompare
+  paceMinPerKm: MetricCompare
+}
+
+export function exerciseSessionStats(exercise: Exercise): ExerciseSessionStats {
+  return {
+    volume: exerciseVolume(exercise),
+    sets: exercise.sets.filter((set) => set.completed).length,
+    reps: exerciseCompletedReps(exercise),
+  }
+}
+
+export function compareMetric(current: number, previous: number | null): MetricCompare {
+  if (previous === null || !Number.isFinite(previous)) {
+    return { current, previous: null, delta: null, direction: 'none' }
+  }
+  const delta = round1(current - previous)
+  if (delta > 0) return { current, previous, delta, direction: 'up' }
+  if (delta < 0) return { current, previous, delta, direction: 'down' }
+  return { current, previous, delta: 0, direction: 'same' }
+}
+
+export function formatMetricDelta(compare: MetricCompare, unit = ''): string {
+  if (compare.direction === 'none' || compare.delta === null) return '无上次'
+  if (compare.direction === 'same') return `持平${unit}`
+  const sign = compare.delta > 0 ? '+' : ''
+  return `${sign}${compare.delta}${unit}`
+}
+
+export function compareExerciseToPrevious(
+  workouts: Workout[],
+  current: Workout,
+  exercise: Exercise,
+): ExerciseSessionCompare {
+  const stats = exerciseSessionStats(exercise)
+  const previous = findPreviousExercise(workouts, current, exercise.name, exercise.equipment)
+  const prevStats = previous ? exerciseSessionStats(previous.exercise) : null
+  return {
+    previousDate: previous?.workout.date ?? null,
+    volume: compareMetric(stats.volume, prevStats ? prevStats.volume : null),
+    sets: compareMetric(stats.sets, prevStats ? prevStats.sets : null),
+    reps: compareMetric(stats.reps, prevStats ? prevStats.reps : null),
+  }
+}
+
+function cardioNumber(cardio: CardioMetrics | null | undefined, key: keyof CardioMetrics): number {
+  const value = cardio?.[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+export function compareCardioToPrevious(
+  workouts: Workout[],
+  current: Workout,
+): CardioSessionCompare {
+  const previous = findPreviousCardioWorkout(workouts, current)
+  const prev = previous?.cardio
+  const cardio = current.cardio
+  return {
+    previousDate: previous?.date ?? null,
+    durationMinutes: compareMetric(
+      cardioNumber(cardio, 'durationMinutes') || current.durationMinutes,
+      previous ? cardioNumber(prev, 'durationMinutes') || previous.durationMinutes : null,
+    ),
+    distanceKm: compareMetric(cardioNumber(cardio, 'distanceKm'), previous ? cardioNumber(prev, 'distanceKm') : null),
+    inclinePercent: compareMetric(
+      cardioNumber(cardio, 'inclinePercent'),
+      previous ? cardioNumber(prev, 'inclinePercent') : null,
+    ),
+    paceMinPerKm: compareMetric(
+      cardioNumber(cardio, 'paceMinPerKm'),
+      previous ? cardioNumber(prev, 'paceMinPerKm') : null,
+    ),
+  }
+}
+
 export function sessionProgress(
   workouts: Workout[],
   current: Workout,
 ): ProgressBadge {
+  if (isCardioWorkout(current)) {
+    const compared = compareCardioToPrevious(workouts, current)
+    const currentDuration = compared.durationMinutes.current
+    if (currentDuration <= 0) {
+      return compared.previousDate
+        ? { kind: 'pending', label: '待完成', deltaPct: null }
+        : { kind: 'first', label: '首次记录', deltaPct: null }
+    }
+    return progressBadge(currentDuration, compared.durationMinutes.previous, false)
+  }
   const anyCompleted = current.exercises.some((exercise) => hasCompletedSets(exercise))
   if (!anyCompleted) {
     const previous = previousSessionVolume(workouts, current)

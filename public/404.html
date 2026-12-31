@@ -2,8 +2,11 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="refresh" content="0; url=/gym-tracker/" />
     <title>健身训练记录</title>
+    <script>
+      const next = '/gym-tracker/' + window.location.search + window.location.hash
+      window.location.replace(next)
+    </script>
   </head>
   <body>
     <a href="/gym-tracker/">返回训练记录</a>

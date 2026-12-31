@@ -135,6 +135,12 @@ export function createWorkoutFromTemplate(
     exercises: plan.map((template) =>
       createExercise(template, previousByKey.get(keyFn(template.name, template.equipment))),
     ),
+    kind: 'strength',
+    startedAt: new Date().toISOString(),
+    endedAt: null,
+    watch: null,
+    autoClosed: false,
+    autoCloseReason: null,
   }
 }
 
@@ -149,6 +155,8 @@ export function createBlankWorkout(muscleGroup: MuscleGroup = '其他'): Workout
     bodyWeightKg: null,
     notes: '',
     exercises: [],
+    kind: 'strength',
+    startedAt: new Date().toISOString(),
   }
 }
 

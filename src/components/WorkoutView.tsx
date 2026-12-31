@@ -17,7 +17,8 @@ import {
   unlockRestAudio,
   vibrateRestDone,
 } from '../lib/audio'
-import { exerciseProgress, findPreviousExercise, sessionProgress } from '../lib/compare'
+import { compareExerciseToPrevious, exerciseProgress, findPreviousExercise, sessionProgress } from '../lib/compare'
+import { watchSummaryLine } from '../lib/workoutKind'
 import { uid } from '../lib/ids'
 import {
   REST_PRESETS,
@@ -47,6 +48,7 @@ import {
   workoutVolume,
 } from '../lib/volume'
 import { Badge } from './Badge'
+import { CompareRows } from './CompareRows'
 import { SessionRestBar } from './SessionRestBar'
 
 interface WorkoutViewProps {
@@ -66,6 +68,7 @@ interface WorkoutViewProps {
   onWakeLockEnabledChange: (enabled: boolean) => void
   onEnsureSessionClock: () => void
   editing?: boolean
+  autoCloseHint?: string
 }
 
 function cloneWorkout(workout: Workout): Workout {
@@ -132,6 +135,7 @@ export function WorkoutView({
   onWakeLockEnabledChange,
   onEnsureSessionClock,
   editing = false,
+  autoCloseHint = '',
 }: WorkoutViewProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [wakeHeld, setWakeHeld] = useState(false)
@@ -290,7 +294,7 @@ export function WorkoutView({
           restAudioMode={restAudioMode}
           wakeLockEnabled={wakeLockEnabled}
           wakeLockActive={wakeHeld}
-          completeHint={completeHint}
+          completeHint={autoCloseHint || completeHint}
           editing={editing}
           onTogglePause={() => {
             unlockRestAudio()
@@ -411,6 +415,10 @@ export function WorkoutView({
             placeholder="可选"
           />
         </label>
+        {workout.watch ? (
+          <p className="mt-3 text-sm text-teal-300">已同步手表：{watchSummaryLine(workout.watch)}</p>
+        ) : null}
+        {autoCloseHint ? <div className="complete-hint mt-3">{autoCloseHint}</div> : null}
       </section>
 
       {workout.exercises.map((exercise) => (
@@ -480,6 +488,7 @@ function ExerciseCard({
 }) {
   const previous = findPreviousExercise(history, workout, exercise.name, exercise.equipment)
   const badge = exerciseProgress(history, workout, exercise)
+  const compared = compareExerciseToPrevious(history, workout, exercise)
   const metric = exerciseMetric(exercise)
   const volume = exerciseVolume(exercise)
   const reps = exerciseCompletedReps(exercise)
@@ -570,6 +579,26 @@ function ExerciseCard({
           </div>
         ) : null}
       </div>
+
+      {compared.sets.current > 0 || !compared.previousDate ? (
+        <CompareRows
+          title="本次对比上次"
+          previousDate={compared.previousDate}
+          rows={[
+            { label: '容量', compare: compared.volume },
+            { label: '组数', compare: compared.sets, unit: '组' },
+            { label: '次数', compare: compared.reps, unit: '次' },
+          ]}
+        />
+      ) : (
+        <div className="compare-panel mb-3">
+          <div className="muted text-xs">本次对比上次 · 上次 {compared.previousDate}</div>
+          <div className="mt-2 text-sm">
+            上次容量 {compared.volume.previous} · 组数 {compared.sets.previous} · 次数 {compared.reps.previous}
+          </div>
+          <div className="muted mt-1 text-xs">完成本组后显示与上次的差值</div>
+        </div>
+      )}
 
       {exercise.sets.map((set, index) => (
         <div key={index} className={`set-row mb-3 ${set.completed ? 'set-row-done' : 'set-row-todo'}`}>

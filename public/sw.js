@@ -1,4 +1,4 @@
-const CACHE = 'gym-tracker-v11'
+const CACHE = 'gym-tracker-v12'
 const BASE = '/gym-tracker/'
 const PRECACHE = [
   BASE,
@@ -39,11 +39,11 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           const copy = response.clone()
-          caches.open(CACHE).then((cache) => cache.put(request, copy))
+          caches.open(CACHE).then((cache) => cache.put(BASE, copy))
           return response
         })
         .catch(() =>
-          caches.match(request).then((cached) => cached || caches.match(BASE + 'index.html') || caches.match(BASE)),
+          caches.match(BASE).then((cached) => cached || caches.match(BASE + 'index.html') || caches.match(request)),
         ),
     )
     return

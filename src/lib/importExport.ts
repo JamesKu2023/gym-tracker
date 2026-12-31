@@ -7,7 +7,10 @@ import type {
   Workout,
   WorkoutSet,
 } from '../types'
+import { parseCardioMetrics } from './cardio'
 import { hasDailyPayload, parseDailyState } from './daily'
+import { parseWatchWorkout, parseWatchWorkouts } from './watchWorkouts'
+import { normalizeWorkout, workoutKind } from './workoutKind'
 
 const MUSCLE_GROUPS = new Set<MuscleGroup>(['胸', '背', '肩', '腿', '其他'])
 const MODES = new Set<ExerciseMode>(['barbell', 'dumbbell_single', 'machine', 'bodyweight'])
@@ -80,7 +83,7 @@ function parseWorkout(raw: unknown, index: number): Workout {
   if (exercises.some((exercise) => !exercise.name)) {
     throw new ImportError(`训练 ${id} 存在未命名动作`)
   }
-  return {
+  return normalizeWorkout({
     id,
     date,
     muscleGroup,
@@ -92,7 +95,19 @@ function parseWorkout(raw: unknown, index: number): Workout {
         : asNumber(bodyWeightRaw, 0),
     notes: asString(item.notes),
     exercises,
-  }
+    kind: item.kind === 'cardio' ? 'cardio' : 'strength',
+    cardio: parseCardioMetrics(item.cardio),
+    startedAt: asString(item.startedAt) || null,
+    endedAt: asString(item.endedAt) || null,
+    watch: parseWatchWorkout(item.watch, date),
+    autoClosed: Boolean(item.autoClosed),
+    autoCloseReason:
+      item.autoCloseReason === 'complete' ||
+      item.autoCloseReason === 'idle' ||
+      item.autoCloseReason === 'next_day'
+        ? item.autoCloseReason
+        : null,
+  })
 }
 
 export function parseImportJson(text: string): ExportPayload {
@@ -125,6 +140,9 @@ export function parseImportJson(text: string): ExportPayload {
     if (payload.goals !== undefined) result.goals = daily.goals
     if (payload.healthLogs !== undefined) result.healthLogs = daily.healthLogs
   }
+  if (payload.watchWorkouts !== undefined) {
+    result.watchWorkouts = parseWatchWorkouts(payload.watchWorkouts)
+  }
   return result
 }
 
@@ -135,7 +153,12 @@ function sortWorkouts(workouts: Workout[]): Workout[] {
   })
 }
 
-export function workoutDateGroupKey(workout: Pick<Workout, 'date' | 'muscleGroup'>): string {
+export function workoutDateGroupKey(
+  workout: Pick<Workout, 'date' | 'muscleGroup' | 'kind' | 'id' | 'cardio'>,
+): string {
+  if (workoutKind(workout) === 'cardio') {
+    return `${workout.date}|cardio|${workout.cardio?.activity ?? 'other'}|${workout.id}`
+  }
   return `${workout.date}|${workout.muscleGroup}`
 }
 
@@ -198,6 +221,7 @@ export function buildExportPayload(
   workouts: Workout[],
   exportedAt = new Date(),
   daily?: DailyState,
+  watchWorkouts?: ExportPayload['watchWorkouts'],
 ): ExportPayload {
   const offsetMinutes = -exportedAt.getTimezoneOffset()
   const sign = offsetMinutes >= 0 ? '+' : '-'
@@ -227,6 +251,9 @@ export function buildExportPayload(
     payload.measurements = daily.measurements.map((item) => ({ ...item }))
     payload.goals = { ...daily.goals }
     payload.healthLogs = daily.healthLogs.map((item) => ({ ...item }))
+  }
+  if (watchWorkouts) {
+    payload.watchWorkouts = watchWorkouts.map((item) => ({ ...item }))
   }
   return payload
 }

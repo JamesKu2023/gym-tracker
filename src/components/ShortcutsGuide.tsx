@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { todayIsoDate } from '../lib/ids'
 import {
+  HEALTH_SYNC_CHROME_LINK_TEMPLATE,
   HEALTH_SYNC_FULL_LINK_TEMPLATE,
   HEALTH_SYNC_LINK_TEMPLATE,
+  HEALTH_SYNC_WORKOUT_LINK_TEMPLATE,
   buildHealthSyncDemoUrl,
 } from '../lib/healthSync'
 
@@ -36,7 +38,7 @@ export function ShortcutsGuide({ onToast }: ShortcutsGuideProps) {
       <button className="flex w-full items-start justify-between gap-2 text-left" onClick={() => setOpen((value) => !value)}>
         <span className="min-w-0 flex-1">
           <span className="block font-bold">苹果健康自动同步配置指南（iPhone 快捷指令）</span>
-          <span className="muted mt-0.5 block text-xs">配好后可每天早上自动写入本机，无需手动导入。</span>
+          <span className="muted mt-0.5 block text-xs">配好后可每天自动写入本机，无需手动导入。</span>
         </span>
         <span className="muted shrink-0 whitespace-nowrap text-sm">{open ? '收起' : '展开'}</span>
       </button>
@@ -44,29 +46,34 @@ export function ShortcutsGuide({ onToast }: ShortcutsGuideProps) {
       {open ? (
         <div className="mt-3 space-y-3">
           <ol className="list-decimal space-y-2 pl-5 text-sm">
-            <li>打开 iPhone「快捷指令」，新建「同步苹果健康」。</li>
+            <li>本页数据存在当前浏览器里。若平时用 Chrome 打开训练记录，快捷指令也必须打开 Chrome，否则会写进 Safari，这边看不到。</li>
+            <li>在「同步苹果健康」快捷指令的「打开 URL」中，把 https:// 换成 googlechromes://，其余参数保持不变。</li>
             <li>用「查找健康样本」读取睡眠、心率、血氧、活动等指标；睡眠取合计，其余取最新一条。</li>
-            <li>用「文本」按下方模板拼接链接，把省略号换成查到的数值。睡眠大于 24 会按分钟换算，血氧 0.98 会自动转成 98%。</li>
-            <li>添加「打开 URL」并运行一次，页面应提示已同步当天苹果健康数据。</li>
-            <li>在「自动化」里设为每天早上 9:30 运行，并关闭「运行前询问」。</li>
+            <li>如需同步手表锻炼，在同一条链接末尾追加 wk_n 和 wk1_type、wk1_start、wk1_end、wk1_dur、wk1_kcal、wk1_dist、wk1_hr。</li>
+            <li>运行一次后，首页应显示今日健康已同步；有手表锻炼时会提示写入条数。</li>
           </ol>
           <div>
-            <div className="muted mb-1 text-xs">极简 3 项版可先用睡眠、静息心率、步数；全量 13 项版覆盖全部核心指标。</div>
-            <div className="break-all rounded-xl bg-black/30 p-2 text-xs">{HEALTH_SYNC_LINK_TEMPLATE}</div>
+            <div className="muted mb-1 text-xs">Chrome 专用全量链接（推荐）。旧版 https 链接仍然可用，但会打开系统默认浏览器。</div>
+            <div className="break-all rounded-xl bg-black/30 p-2 text-xs">{HEALTH_SYNC_CHROME_LINK_TEMPLATE}</div>
             <div className="mt-2 break-all rounded-xl bg-black/30 p-2 text-xs">{HEALTH_SYNC_FULL_LINK_TEMPLATE}</div>
+            <div className="mt-2 break-all rounded-xl bg-black/30 p-2 text-xs">{HEALTH_SYNC_WORKOUT_LINK_TEMPLATE}</div>
+            <div className="mt-2 break-all rounded-xl bg-black/30 p-2 text-xs">{HEALTH_SYNC_LINK_TEMPLATE}</div>
           </div>
           <p className="muted text-xs">
-            链接同时支持普通查询参数和 hash 参数。数据只写入本机浏览器。iOS 网页版无法直接读取 HealthKit，快捷指令负责把数字填进链接。
+            链接同时支持普通查询参数和 hash 参数。日期可用 YYYY-MM-DD。手表锻炼也可写成 workouts=类型|开始|结束|分钟|千卡|公里|心率。iOS 网页无法直接读取 HealthKit。
           </p>
           <div className="grid gap-2">
             <button
               className="btn btn-primary"
-              onClick={() => void copyText(HEALTH_SYNC_LINK_TEMPLATE, '已复制极简 3 项链接模板')}
+              onClick={() => void copyText(HEALTH_SYNC_CHROME_LINK_TEMPLATE, '已复制 Chrome 同步链接模板')}
             >
-              复制极简 3 项模板
+              复制 Chrome 全量模板
             </button>
             <button className="btn" onClick={() => void copyText(HEALTH_SYNC_FULL_LINK_TEMPLATE, '已复制全量 13 项链接模板')}>
-              复制全量 13 项模板
+              复制 https 全量模板
+            </button>
+            <button className="btn" onClick={() => void copyText(HEALTH_SYNC_WORKOUT_LINK_TEMPLATE, '已复制含手表锻炼的链接模板')}>
+              复制含手表锻炼模板
             </button>
             <button className="btn" onClick={runDemoSync}>
               一键模拟全量同步测试

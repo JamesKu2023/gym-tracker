@@ -4,6 +4,42 @@ export type ExerciseLibraryGroup = '胸' | '背' | '腿' | '肩' | '手臂' | '�
 
 export type ExerciseMode = 'barbell' | 'dumbbell_single' | 'machine' | 'bodyweight'
 
+export type WorkoutKind = 'strength' | 'cardio'
+
+export type CardioActivity =
+  | 'treadmill'
+  | 'incline_walk'
+  | 'bike'
+  | 'elliptical'
+  | 'rower'
+  | 'stair'
+  | 'other'
+
+export type AutoCloseReason = 'complete' | 'idle' | 'next_day'
+
+export interface CardioMetrics {
+  activity: CardioActivity
+  durationMinutes: number | null
+  inclinePercent: number | null
+  paceMinPerKm: number | null
+  speedKmh: number | null
+  distanceKm: number | null
+  avgHr: number | null
+  activeKcal: number | null
+}
+
+export interface WatchWorkoutSummary {
+  id: string
+  type: string
+  start: string | null
+  end: string | null
+  durationMinutes: number | null
+  activeKcal: number | null
+  distanceKm: number | null
+  avgHr: number | null
+  date: string
+}
+
 export type RestTierId =
   | 'lower_heavy'
   | 'upper_compound'
@@ -40,6 +76,14 @@ export interface Workout {
   bodyWeightKg: number | null
   notes: string
   exercises: Exercise[]
+  /** Missing on historical records; treat as strength. */
+  kind?: WorkoutKind
+  cardio?: CardioMetrics | null
+  startedAt?: string | null
+  endedAt?: string | null
+  watch?: WatchWorkoutSummary | null
+  autoClosed?: boolean
+  autoCloseReason?: AutoCloseReason | null
 }
 
 export type HabitScope = 'all' | 'training' | 'rest'
@@ -122,6 +166,7 @@ export interface ExportPayload {
   goals?: BodyGoals
   healthLogs?: HealthLog[]
   templates?: PlanTemplates
+  watchWorkouts?: WatchWorkoutSummary[]
 }
 
 export interface SessionClock {
@@ -157,6 +202,8 @@ export interface AppData {
   goals?: BodyGoals
   healthLogs?: HealthLog[]
   templates?: PlanTemplates
+  watchWorkouts?: WatchWorkoutSummary[]
+  draftUpdatedAt?: number | null
 }
 
 export type MetricKind = 'volume' | 'reps'
@@ -185,4 +232,24 @@ export const MODE_LABELS: Record<ExerciseMode, string> = {
   dumbbell_single: '哑铃',
   machine: '器械',
   bodyweight: '自重',
+}
+
+export const CARDIO_ACTIVITIES: CardioActivity[] = [
+  'treadmill',
+  'incline_walk',
+  'bike',
+  'elliptical',
+  'rower',
+  'stair',
+  'other',
+]
+
+export const CARDIO_ACTIVITY_LABELS: Record<CardioActivity, string> = {
+  treadmill: '跑步机',
+  incline_walk: '坡度快走',
+  bike: '单车',
+  elliptical: '椭圆机',
+  rower: '划船机',
+  stair: '爬楼机',
+  other: '其他有氧',
 }

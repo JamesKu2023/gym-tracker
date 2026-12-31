@@ -3,6 +3,8 @@ import { formatDisplayDate, todayIsoDate, weekdayLabel } from '../lib/ids'
 import { HomeHealthReminder } from './HomeHealthReminder'
 import { sessionProgress } from '../lib/compare'
 import { formatVolume, workoutVolume } from '../lib/volume'
+import { cardioSummaryLine, isCardioWorkout } from '../lib/workoutKind'
+import { CARDIO_ACTIVITY_LABELS } from '../types'
 import { Badge } from './Badge'
 
 const GROUPS: { key: Exclude<MuscleGroup, '其他'>; hint: string }[] = [
@@ -17,14 +19,26 @@ interface HomeViewProps {
   draft: Workout | null
   healthLogs: HealthLog[]
   onStart: (group: Exclude<MuscleGroup, '其他'>) => void
+  onStartCardio: () => void
   onResume: () => void
   onImport: () => void
   onEditTemplates: () => void
 }
 
-export function HomeView({ workouts, draft, healthLogs, onStart, onResume, onImport, onEditTemplates }: HomeViewProps) {
+export function HomeView({
+  workouts,
+  draft,
+  healthLogs,
+  onStart,
+  onStartCardio,
+  onResume,
+  onImport,
+  onEditTemplates,
+}: HomeViewProps) {
   const last = workouts[0]
   const lastBadge = last ? sessionProgress(workouts, last) : null
+  const latestHealthDate = [...healthLogs].sort((a, b) => b.date.localeCompare(a.date))[0]?.date ?? null
+  const todayHealth = healthLogs.find((log) => log.date === todayIsoDate())
 
   return (
     <div className="px-4 pt-4">
@@ -34,6 +48,13 @@ export function HomeView({ workouts, draft, healthLogs, onStart, onResume, onImp
       </header>
 
       <HomeHealthReminder date={todayIsoDate()} healthLogs={healthLogs} />
+      <p className="muted mb-4 text-xs">
+        {todayHealth
+          ? `今日苹果健康已同步（${todayHealth.date}）`
+          : latestHealthDate
+            ? `最近一次健康同步：${latestHealthDate}。今日尚未写入。`
+            : '还没有苹果健康同步记录。'}
+      </p>
 
       {draft ? (
         <button className="card mb-4 w-full p-4 text-left" onClick={onResume}>
@@ -61,6 +82,12 @@ export function HomeView({ workouts, draft, healthLogs, onStart, onResume, onImp
         ))}
       </section>
 
+      <button className="card mb-4 w-full p-4 text-left" onClick={onStartCardio}>
+        <div className="text-3xl font-black">有氧</div>
+        <div className="muted mt-2 text-sm">跑步机 / 坡度快走 / 单车：记时长、坡度、配速</div>
+        <div className="mt-3 text-sm font-bold text-teal-300">开始有氧</div>
+      </button>
+
       <button className="btn mb-3 w-full py-3 text-base" onClick={onEditTemplates}>
         查看 / 编辑训练计划模板
       </button>
@@ -77,7 +104,11 @@ export function HomeView({ workouts, draft, healthLogs, onStart, onResume, onImp
               <div className="text-lg font-bold">
                 {last.muscleGroup} · {formatDisplayDate(last.date)} 周{weekdayLabel(last.date)}
               </div>
-              <div className="muted text-sm">容量 {formatVolume(workoutVolume(last))}</div>
+              <div className="muted text-sm">
+                {isCardioWorkout(last)
+                  ? `${CARDIO_ACTIVITY_LABELS[last.cardio?.activity ?? 'other']} · ${cardioSummaryLine(last.cardio) || `${last.durationMinutes} 分钟`}`
+                  : `容量 ${formatVolume(workoutVolume(last))}`}
+              </div>
             </div>
             {lastBadge ? <Badge badge={lastBadge} /> : null}
           </div>

@@ -592,6 +592,28 @@ select {
   background: rgba(45, 212, 191, 0.08);
 }
 
+.compare-panel {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid var(--line);
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.compare-cell {
+  min-width: 0;
+}
+
+.compare-up { color: #6ee7b7; }
+.compare-down { color: #fda4af; }
+.compare-same { color: #e2e8f0; }
+
 .import-mode {
   display: grid;
   gap: 8px;

@@ -2,6 +2,8 @@ import type { AppData, DailyState, PlanTemplates, RestTimerState, SessionClock, 
 import { parseRestAudioMode } from './audio'
 import { defaultDailyState, parseDailyState } from './daily'
 import { defaultTemplates, parseTemplates } from './templates'
+import { parseWatchWorkouts } from './watchWorkouts'
+import { normalizeWorkout } from './workoutKind'
 
 export const STORAGE_KEY = 'gym-tracker.v1'
 
@@ -16,6 +18,8 @@ const EMPTY: AppData = {
   wakeLockEnabled: true,
   ...defaultDailyState(),
   templates: defaultTemplates(),
+  watchWorkouts: [],
+  draftUpdatedAt: null,
 }
 
 function asClock(value: unknown): SessionClock | null {
@@ -70,9 +74,14 @@ export function loadAppData(): AppData {
     if (!raw) return { ...EMPTY, ...defaultDailyState(), templates: defaultTemplates() }
     const parsed = JSON.parse(raw) as Partial<AppData>
     const daily = parseDailyState(parsed, true)
+    const workouts = Array.isArray(parsed.workouts)
+      ? parsed.workouts.map((workout) => normalizeWorkout(workout))
+      : []
+    const draft = parsed.draft ? normalizeWorkout(parsed.draft) : null
+    const draftUpdatedAt = Number(parsed.draftUpdatedAt)
     return {
-      workouts: Array.isArray(parsed.workouts) ? parsed.workouts : [],
-      draft: parsed.draft ?? null,
+      workouts,
+      draft,
       sessionClock: asClock(parsed.sessionClock),
       restTimer: asRestTimer(parsed.restTimer),
       restMuted: Boolean(parsed.restMuted),
@@ -81,6 +90,8 @@ export function loadAppData(): AppData {
       wakeLockEnabled: parsed.wakeLockEnabled !== false,
       ...daily,
       templates: parseTemplates(parsed.templates),
+      watchWorkouts: parseWatchWorkouts(parsed.watchWorkouts),
+      draftUpdatedAt: Number.isFinite(draftUpdatedAt) ? draftUpdatedAt : null,
     }
   } catch {
     return { ...EMPTY, ...defaultDailyState(), templates: defaultTemplates() }
@@ -106,6 +117,8 @@ export function saveAppData(data: AppData): void {
       goals: daily.goals,
       healthLogs: daily.healthLogs,
       templates: parseTemplates(data.templates),
+      watchWorkouts: parseWatchWorkouts(data.watchWorkouts),
+      draftUpdatedAt: data.draft ? data.draftUpdatedAt ?? Date.now() : null,
     }),
   )
 }

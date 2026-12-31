@@ -117,5 +117,41 @@ describe('health sync URL parsing', () => {
     expect(
       stripHealthSyncFromUrl('https://jamesku2023.github.io/gym-tracker/#health_sync=1&sleep=420&resp=14'),
     ).toBe('/gym-tracker/')
+    expect(
+      stripHealthSyncFromUrl(
+        'https://jamesku2023.github.io/gym-tracker/?health_sync=1&wk_n=1&wk1_type=室内步行&wk1_dur=30',
+      ),
+    ).toBe('/gym-tracker/')
+  })
+
+  it('keeps the original daily health URL working and also reads watch workouts', () => {
+    const parsed = parseHealthSyncParams(
+      '?health_sync=1&date=2026-12-28&sleep=7.2&rhr=56&steps=8000&wk_n=1&wk1_type=室内步行&wk1_start=2026-12-28T18:00:00&wk1_end=2026-12-28T18:30:00&wk1_dur=30&wk1_kcal=180&wk1_dist=2.4&wk1_hr=118',
+      '',
+      '2026-12-28',
+    )
+    expect(parsed?.log?.sleepHours).toBe(7.2)
+    expect(parsed?.workouts).toHaveLength(1)
+    expect(parsed?.workouts[0]?.type).toBe('室内步行')
+    expect(parsed?.workouts[0]?.durationMinutes).toBe(30)
+    expect(parsed?.workouts[0]?.avgHr).toBe(118)
+  })
+
+  it('accepts slash dates and numeric values that include units', () => {
+    const parsed = parseHealthSyncParams(
+      '?health_sync=1&date=2026/12/28&sleep=7.2小时&steps=8,000步',
+      '',
+      '2026-12-20',
+    )
+    expect(parsed?.date).toBe('2026-12-28')
+    expect(parsed?.log?.sleepHours).toBe(7.2)
+    expect(parsed?.log?.steps).toBe(8000)
+  })
+
+  it('still accepts a health-only payload with no watch fields', () => {
+    const parsed = parseHealthSyncParams('?health_sync=1&date=2026-12-28&steps=6400', '', '2026-12-20')
+    expect(parsed?.log?.steps).toBe(6400)
+    expect(parsed?.workouts).toEqual([])
+    expect(parsed?.error).toBeNull()
   })
 })
