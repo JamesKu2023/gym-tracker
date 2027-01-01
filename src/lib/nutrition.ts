@@ -10,16 +10,27 @@ import type {
   FoodPreset,
   GoalMode,
   HealthLog,
+  MealSlot,
+  MealTimes,
   NutritionSettings,
   NutritionSex,
   SupplementCategory,
   SupplementItem,
   SupplementLog,
+  SupplementMealGroup,
   SupplementSlot,
   Workout,
 } from '../types'
 import { isIsoDate, uid } from './ids'
 import { isCardioWorkout } from './workoutKind'
+
+const DEFAULT_MEAL_TIMES: MealTimes = {
+  breakfast: '10:00',
+  lunch: '13:00',
+  dinner: '17:00',
+  dinnerFinishBy: '18:00',
+}
+const DEFAULT_WATER_TARGET_ML = 3000
 
 export const ACTIVITY_LEVELS: ActivityLevel[] = ['sedentary', 'light', 'moderate', 'active', 'very_active']
 export const GOAL_MODES: GoalMode[] = ['cut', 'maintain', 'bulk']
@@ -168,23 +179,45 @@ export function round0(value: number): number {
 
 export function defaultFoodPresets(): FoodPreset[] {
   return [
-    preset('food-chicken', '鸡胸肉', 150, 165, 31, 0, 3.6, 0),
-    preset('food-beef', '瘦牛肉', 120, 176, 26, 0, 7.5, 1),
-    preset('food-egg', '全蛋', 100, 144, 13.3, 0.7, 9.5, 2),
-    preset('food-shrimp', '虾仁', 150, 99, 24, 0.2, 0.3, 3),
-    preset('food-salmon', '三文鱼', 120, 208, 20, 0, 13, 4),
-    preset('food-basa', '巴沙鱼', 150, 90, 18, 0, 2, 5),
-    preset('food-rice', '熟米饭', 150, 116, 2.6, 25.9, 0.3, 6),
-    preset('food-oats', '燕麦', 40, 377, 13.2, 67.7, 6.5, 7),
-    preset('food-sweet-potato', '红薯', 200, 86, 1.6, 20.1, 0.1, 8),
-    preset('food-broccoli', '西兰花', 150, 34, 2.8, 6.6, 0.4, 9),
-    preset('food-greens', '绿叶菜', 150, 23, 2.9, 3.6, 0.4, 10),
-    preset('food-whey', '乳清蛋白粉', 30, 400, 80, 8, 6, 11),
-    preset('food-yogurt', '无糖酸奶', 150, 59, 10, 3.6, 0.4, 12),
-    preset('food-milk', '牛奶', 250, 54, 3.3, 5, 3.2, 13),
-    preset('food-nuts', '坚果', 20, 607, 20, 21, 54, 14),
-    preset('food-olive-oil', '橄榄油', 10, 884, 0, 0, 100, 15),
+    preset('food-oats', '燕麦(干)', 50, 389, 16.9, 66.3, 6.9, 0),
+    preset('food-skim-milk', '脱脂奶', 400, 34, 3.4, 5, 0.1, 1),
+    preset('food-egg', '鸡蛋', 100, 144, 13.3, 0.7, 9.5, 2),
+    preset('food-almond', '扁桃仁', 10, 579, 21.2, 21.6, 49.9, 3),
+    preset('food-black-coffee', '纯黑咖啡', 240, 2, 0.1, 0, 0, 4),
+    preset('food-chicken', '鸡胸肉(生重)', 150, 120, 22.5, 0, 2.6, 5),
+    preset('food-sweet-potato', '红薯(生重)', 300, 86, 1.6, 20.1, 0.1, 6),
+    preset('food-mantou', '馒头', 60, 223, 7, 47, 1.1, 7),
+    preset('food-veg', '蔬菜', 300, 25, 1.8, 4, 0.3, 8),
+    preset('food-olive-oil', '橄榄油', 10, 884, 0, 0, 100, 9),
+    preset('food-tilapia', '罗非鱼柳(生重)', 150, 96, 20.1, 0, 1.7, 10),
+    preset('food-firm-tofu', '老豆腐', 100, 98, 12.2, 3.3, 4.8, 11),
+    preset('food-taro', '芋头(生重)', 150, 112, 1.5, 26.5, 0.2, 12),
+    preset('food-avocado', '牛油果', 45, 160, 2, 8.5, 14.7, 13),
+    preset('food-beef', '瘦牛肉', 120, 176, 26, 0, 7.5, 14),
+    preset('food-shrimp', '虾仁', 150, 99, 24, 0.2, 0.3, 15),
+    preset('food-salmon', '三文鱼', 120, 208, 20, 0, 13, 16),
+    preset('food-basa', '巴沙鱼', 150, 90, 18, 0, 2, 17),
+    preset('food-soft-tofu', '嫩豆腐', 150, 57, 6.6, 2.4, 2.7, 18),
+    preset('food-rice', '熟米饭', 150, 116, 2.6, 25.9, 0.3, 19),
+    preset('food-yam', '山药', 150, 57, 1.9, 12.4, 0.2, 20),
+    preset('food-wheat-bread', '全麦面包', 60, 246, 9, 46, 3.4, 21),
+    preset('food-millet', '小米粥', 250, 46, 1.4, 8.4, 0.7, 22),
+    preset('food-whey', '乳清蛋白粉', 30, 400, 80, 8, 6, 23),
+    preset('food-yogurt', '无糖酸奶', 150, 59, 10, 3.6, 0.4, 24),
+    preset('food-prunes', '西梅干', 30, 240, 2.2, 64, 0.4, 25),
+    preset('food-broccoli', '西兰花', 150, 34, 2.8, 6.6, 0.4, 26),
+    preset('food-greens', '绿叶菜', 150, 23, 2.9, 3.6, 0.4, 27),
+    preset('food-milk', '牛奶', 250, 54, 3.3, 5, 3.2, 28),
+    preset('food-nuts', '坚果', 20, 607, 20, 21, 54, 29),
   ]
+}
+
+export function mergeFoodCatalog(existing: FoodPreset[]): FoodPreset[] {
+  const defaults = defaultFoodPresets()
+  const seen = new Set(existing.map((item) => item.id))
+  const names = new Set(existing.map((item) => item.name))
+  const extras = defaults.filter((item) => !seen.has(item.id) && !names.has(item.name))
+  return [...existing, ...extras].map((item, index) => ({ ...item, order: index }))
 }
 
 function preset(
@@ -200,14 +233,17 @@ function preset(
   return { id, name, defaultGrams, kcalPer100g, proteinPer100g, carbsPer100g, fatPer100g, order }
 }
 
+const V17_SUPPLEMENT_IDS = ['supp-whey', 'supp-creatine', 'supp-fish-oil', 'supp-d3', 'supp-magnesium', 'supp-zinc']
+
 export function defaultSupplementItems(): SupplementItem[] {
   return [
-    supp('supp-whey', '蛋白粉', 'supplement', '1勺', 'postworkout', '训练后补充蛋白质', 0),
-    supp('supp-creatine', '肌酸', 'supplement', '5g', 'postworkout', '剂量请按自己的计划', 1),
-    supp('supp-fish-oil', '鱼油', 'supplement', '1粒', 'morning', '', 2),
-    supp('supp-d3', '维生素D3', 'supplement', '1粒', 'morning', '', 3),
-    supp('supp-magnesium', '镁', 'supplement', '1粒', 'bedtime', '', 4),
-    supp('supp-zinc', '锌', 'supplement', '1粒', 'evening', '', 5),
+    supp('supp-fish-oil', '鱼油', 'supplement', '1粒', 'morning', 'breakfast', false, '', 0),
+    supp('supp-coq10', '辅酶Q10', 'supplement', '150mg', 'morning', 'breakfast', false, '', 1),
+    supp('supp-b-complex', '复合维生素B', 'supplement', '1粒', 'morning', 'breakfast', false, '', 2),
+    supp('supp-vit-c', '维生素C', 'supplement', '0.1g', 'morning', 'breakfast', false, '', 3),
+    supp('supp-curcumin', '姜黄素+黑胡椒', 'supplement', '2粒', 'preworkout', 'lunch', false, '', 4),
+    supp('supp-creatine', '一水肌酸', 'supplement', '3g', 'postworkout', 'evening', true, '仅训练日', 5),
+    supp('supp-cal-mag-d3', '钙镁D3', 'supplement', '2粒', 'evening', 'evening', false, '', 6),
   ]
 }
 
@@ -217,10 +253,18 @@ function supp(
   category: SupplementCategory,
   dose: string,
   slot: SupplementSlot,
+  mealGroup: SupplementMealGroup,
+  trainingOnly: boolean,
   note: string,
   order: number,
 ): SupplementItem {
-  return { id, name, category, dose, slot, note, enabled: true, order }
+  return { id, name, category, dose, slot, note, enabled: true, order, mealGroup, trainingOnly }
+}
+
+export function isLegacyDefaultSupplements(items: SupplementItem[]): boolean {
+  if (items.length !== V17_SUPPLEMENT_IDS.length) return false
+  const ids = new Set(items.map((item) => item.id))
+  return V17_SUPPLEMENT_IDS.every((id) => ids.has(id))
 }
 
 export function defaultNutritionSettings(): NutritionSettings {
@@ -235,6 +279,10 @@ export function defaultNutritionSettings(): NutritionSettings {
     targetDeltaKcal: DEFAULT_GOAL_DELTA.maintain,
     proteinGPerKg: DEFAULT_PROTEIN_G_PER_KG.maintain,
     proteinTargetGrams: null,
+    waterTargetMl: DEFAULT_WATER_TARGET_ML,
+    mealTimes: { ...DEFAULT_MEAL_TIMES },
+    weightUpdatedAt: null,
+    settingsSaved: false,
   }
 }
 
@@ -286,6 +334,7 @@ export function parseFoodEntry(raw: unknown, index: number): FoodEntry | null {
   const grams = asPositive(item.grams)
   if (!name || grams === null) return null
   const presetId = asString(item.presetId).trim()
+  const mealSlot = asMealSlot(item.mealSlot)
   return {
     id: asString(item.id).trim() || `entry-${index + 1}`,
     presetId: presetId || null,
@@ -295,7 +344,12 @@ export function parseFoodEntry(raw: unknown, index: number): FoodEntry | null {
     proteinPer100g: Math.max(0, asNumber(item.proteinPer100g, 0)),
     carbsPer100g: Math.max(0, asNumber(item.carbsPer100g, 0)),
     fatPer100g: Math.max(0, asNumber(item.fatPer100g, 0)),
+    ...(mealSlot ? { mealSlot } : {}),
   }
+}
+
+function asMealSlot(value: unknown): MealSlot | null {
+  return value === 'breakfast' || value === 'lunch' || value === 'dinner' || value === 'snack' ? value : null
 }
 
 export function parseFoodLog(raw: unknown): FoodLog | null {
@@ -329,6 +383,10 @@ function asSlot(value: unknown): SupplementSlot {
   return SUPPLEMENT_SLOTS.includes(value as SupplementSlot) ? (value as SupplementSlot) : 'any'
 }
 
+function asMealGroup(value: unknown): SupplementMealGroup | undefined {
+  return value === 'breakfast' || value === 'lunch' || value === 'evening' ? value : undefined
+}
+
 export function parseSupplementItem(raw: unknown, index: number): SupplementItem | null {
   if (!raw || typeof raw !== 'object') return null
   const item = raw as Record<string, unknown>
@@ -343,16 +401,19 @@ export function parseSupplementItem(raw: unknown, index: number): SupplementItem
     note: asString(item.note),
     enabled: item.enabled !== false,
     order: Number.isFinite(Number(item.order)) ? Number(item.order) : index,
+    trainingOnly: item.trainingOnly === true,
+    mealGroup: asMealGroup(item.mealGroup),
   }
 }
 
 export function parseSupplementItems(raw: unknown): SupplementItem[] {
   if (!Array.isArray(raw)) return defaultSupplementItems()
-  return raw
+  const parsed = raw
     .map((item, index) => parseSupplementItem(item, index))
     .filter((item): item is SupplementItem => item !== null)
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
     .map((item, index) => ({ ...item, order: index }))
+  return isLegacyDefaultSupplements(parsed) ? defaultSupplementItems() : parsed
 }
 
 export function parseSupplementLog(raw: unknown): SupplementLog | null {
@@ -363,7 +424,16 @@ export function parseSupplementLog(raw: unknown): SupplementLog | null {
   const checkedIds = Array.isArray(item.checkedIds)
     ? item.checkedIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
     : []
-  return { date, checkedIds: [...new Set(checkedIds)] }
+  const checkedAtRaw = item.checkedAt && typeof item.checkedAt === 'object' ? (item.checkedAt as Record<string, unknown>) : {}
+  const checkedAt: Record<string, string> = {}
+  for (const [id, time] of Object.entries(checkedAtRaw)) {
+    if (typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) checkedAt[id] = time
+  }
+  return {
+    date,
+    checkedIds: [...new Set(checkedIds)],
+    ...(Object.keys(checkedAt).length > 0 ? { checkedAt } : {}),
+  }
 }
 
 export function parseSupplementLogs(raw: unknown): SupplementLog[] {
@@ -406,6 +476,24 @@ export function parseNutritionSettings(raw: unknown): NutritionSettings {
     targetDeltaKcal: targetDelta ?? DEFAULT_GOAL_DELTA[goalMode],
     proteinGPerKg: proteinGPerKg ?? fallback.proteinGPerKg,
     proteinTargetGrams: asPositive(item.proteinTargetGrams),
+    waterTargetMl: asPositive(item.waterTargetMl) ?? DEFAULT_WATER_TARGET_ML,
+    mealTimes: parseMealTimesSafe(item.mealTimes),
+    weightUpdatedAt: isIsoDate(asString(item.weightUpdatedAt)) ? asString(item.weightUpdatedAt) : null,
+    settingsSaved: item.settingsSaved === true || Boolean(asPositive(item.heightCm) && asPositive(item.age) && asSex(item.sex)),
+  }
+}
+
+function parseMealTimesSafe(raw: unknown): MealTimes {
+  const fallback = { ...DEFAULT_MEAL_TIMES }
+  if (!raw || typeof raw !== 'object') return fallback
+  const item = raw as Record<string, unknown>
+  const hm = (value: unknown, next: string) =>
+    typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : next
+  return {
+    breakfast: hm(item.breakfast, fallback.breakfast),
+    lunch: hm(item.lunch, fallback.lunch),
+    dinner: hm(item.dinner, fallback.dinner),
+    dinnerFinishBy: hm(item.dinnerFinishBy, fallback.dinnerFinishBy),
   }
 }
 
@@ -436,7 +524,9 @@ export function parseNutritionState(
 > {
   return {
     foodPresets: Array.isArray(raw.foodPresets)
-      ? parseFoodPresets(raw.foodPresets)
+      ? seedMissing
+        ? mergeFoodCatalog(parseFoodPresets(raw.foodPresets))
+        : parseFoodPresets(raw.foodPresets)
       : seedMissing
         ? defaultFoodPresets()
         : [],
@@ -568,6 +658,8 @@ export function createSupplementItem(
     note: input.note.trim(),
     enabled: true,
     order: input.order,
+    trainingOnly: input.trainingOnly,
+    mealGroup: input.mealGroup,
   }
 }
 
@@ -591,17 +683,62 @@ export function tdeeFromBmr(bmr: number, activityLevel: ActivityLevel): number {
   return round0(bmr * ACTIVITY_MULTIPLIERS[activityLevel])
 }
 
+export type WeightSource = 'health' | 'measurement' | 'settings' | 'none'
+
+export interface ResolvedWeight {
+  kg: number | null
+  source: WeightSource
+  date: string | null
+  synced: boolean
+}
+
+export function resolveDynamicWeight(
+  settings: NutritionSettings,
+  measurements: BodyMeasurement[],
+  healthLogs: HealthLog[],
+  date: string,
+): ResolvedWeight {
+  const candidates: { kg: number; source: WeightSource; date: string; rank: number }[] = []
+  const health = [...healthLogs]
+    .filter((log) => log.morningWeightKg && log.morningWeightKg > 0 && log.date <= date)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .at(-1)
+  if (health?.morningWeightKg) {
+    candidates.push({ kg: health.morningWeightKg, source: 'health', date: health.date, rank: 3 })
+  }
+  const measurement = [...measurements]
+    .filter((item) => item.weightKg > 0 && item.date <= date)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+    .at(-1)
+  if (measurement) {
+    candidates.push({ kg: measurement.weightKg, source: 'measurement', date: measurement.date, rank: 2 })
+  }
+  if (settings.weightKg) {
+    candidates.push({
+      kg: settings.weightKg,
+      source: 'settings',
+      date: settings.weightUpdatedAt ?? '0000-00-00',
+      rank: 1,
+    })
+  }
+  candidates.sort((a, b) => a.date.localeCompare(b.date) || a.rank - b.rank)
+  const latest = candidates.at(-1)
+  if (!latest) return { kg: null, source: 'none', date: null, synced: false }
+  return {
+    kg: latest.kg,
+    source: latest.source,
+    date: latest.date === '0000-00-00' ? null : latest.date,
+    synced: latest.source !== 'settings',
+  }
+}
+
 export function resolveBodyWeightKg(
   settings: NutritionSettings,
   measurements: BodyMeasurement[],
   healthLogs: HealthLog[],
   date: string,
 ): number | null {
-  if (settings.weightKg) return settings.weightKg
-  const health = healthLogs.find((log) => log.date === date)?.morningWeightKg
-  if (health) return health
-  const latest = [...measurements].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
-  return latest?.weightKg ?? null
+  return resolveDynamicWeight(settings, measurements, healthLogs, date).kg
 }
 
 export function resolveBaseExpenditure(
@@ -838,7 +975,7 @@ export function buildNutritionGuidance(input: {
       status: 'incomplete',
       badge: '先完善消耗设置',
       title: '今日指导建议',
-      advice: '请在下方填写体重、身高、年龄和性别，或直接输入基础消耗，才能核算热量缺口。',
+      advice: '点右上角齿轮填写身体参数后，即可核算热量缺口。',
       proteinHint,
     }
   }

@@ -149,6 +149,10 @@ export function parseImportJson(text: string): ExportPayload {
     if (payload.supplementLogs !== undefined) result.supplementLogs = daily.supplementLogs
     if (payload.nutrition !== undefined) result.nutrition = daily.nutrition
     if (payload.energyOverrides !== undefined) result.energyOverrides = daily.energyOverrides
+    if (payload.mealPresets !== undefined) result.mealPresets = daily.mealPresets
+    if (payload.mealDayLogs !== undefined) result.mealDayLogs = daily.mealDayLogs
+    if (payload.waterLogs !== undefined) result.waterLogs = daily.waterLogs
+    if (payload.bowelLogs !== undefined) result.bowelLogs = daily.bowelLogs
   }
   if (payload.watchWorkouts !== undefined) {
     result.watchWorkouts = parseWatchWorkouts(payload.watchWorkouts)
@@ -273,6 +277,28 @@ export function buildExportPayload(
     }))
     payload.nutrition = { ...daily.nutrition }
     payload.energyOverrides = daily.energyOverrides.map((item) => ({ ...item }))
+    payload.mealPresets = {
+      breakfast: daily.mealPresets.breakfast.map((item) => ({ ...item })),
+      lunchTraining: daily.mealPresets.lunchTraining.map((item) => ({ ...item })),
+      lunchRest: daily.mealPresets.lunchRest.map((item) => ({ ...item })),
+      dinnerTraining: daily.mealPresets.dinnerTraining.map((item) => ({ ...item })),
+      dinnerRest: daily.mealPresets.dinnerRest.map((item) => ({ ...item })),
+    }
+    payload.mealDayLogs = daily.mealDayLogs.map((log) => ({
+      date: log.date,
+      breakfast: { checkedAt: log.breakfast.checkedAt, items: log.breakfast.items.map((item) => ({ ...item })) },
+      lunch: { checkedAt: log.lunch.checkedAt, items: log.lunch.items.map((item) => ({ ...item })) },
+      dinner: { checkedAt: log.dinner.checkedAt, items: log.dinner.items.map((item) => ({ ...item })) },
+      snacks: log.snacks.map((snack) => ({
+        checkedAt: snack.checkedAt,
+        items: snack.items.map((item) => ({ ...item })),
+      })),
+    }))
+    payload.waterLogs = daily.waterLogs.map((item) => ({ ...item }))
+    payload.bowelLogs = daily.bowelLogs.map((log) => ({
+      date: log.date,
+      entries: log.entries.map((entry) => ({ ...entry })),
+    }))
   }
   if (watchWorkouts) {
     payload.watchWorkouts = watchWorkouts.map((item) => ({ ...item }))

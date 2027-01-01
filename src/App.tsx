@@ -450,6 +450,10 @@ export default function App() {
             nutrition: payload.nutrition !== undefined ? incoming.nutrition : current.nutrition,
             energyOverrides:
               payload.energyOverrides !== undefined ? incoming.energyOverrides : current.energyOverrides,
+            mealPresets: payload.mealPresets !== undefined ? incoming.mealPresets : current.mealPresets,
+            mealDayLogs: payload.mealDayLogs !== undefined ? incoming.mealDayLogs : current.mealDayLogs,
+            waterLogs: payload.waterLogs !== undefined ? incoming.waterLogs : current.waterLogs,
+            bowelLogs: payload.bowelLogs !== undefined ? incoming.bowelLogs : current.bowelLogs,
           }
         })
         if (payload.watchWorkouts) setWatchWorkouts(payload.watchWorkouts)

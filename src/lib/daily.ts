@@ -22,6 +22,13 @@ import {
   parseSupplementItems,
   parseSupplementLogs,
 } from './nutrition'
+import {
+  defaultMealPresets,
+  parseBowelLogs,
+  parseMealDayLogs,
+  parseMealPresets,
+  parseWaterLogs,
+} from './meals'
 
 export const HABIT_SCOPES: HabitScope[] = ['all', 'training', 'rest']
 
@@ -112,13 +119,18 @@ export function defaultGoals(): BodyGoals {
 }
 
 export function defaultDailyState(): DailyState {
+  const nutrition = defaultNutritionState()
   return {
     habits: defaultHabits(),
     dailyLogs: [],
     measurements: [],
     goals: defaultGoals(),
     healthLogs: [],
-    ...defaultNutritionState(),
+    ...nutrition,
+    mealPresets: defaultMealPresets(nutrition.foodPresets),
+    mealDayLogs: [],
+    waterLogs: [],
+    bowelLogs: [],
   }
 }
 
@@ -236,6 +248,7 @@ export function parseGoals(raw: unknown): BodyGoals {
 
 export function parseDailyState(raw: unknown, seedMissingHabits = true): DailyState {
   const item = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const nutrition = parseNutritionState(item, seedMissingHabits)
   return {
     habits: Array.isArray(item.habits)
       ? parseHabits(item.habits)
@@ -246,7 +259,11 @@ export function parseDailyState(raw: unknown, seedMissingHabits = true): DailySt
     measurements: parseMeasurements(item.measurements),
     goals: parseGoals(item.goals),
     healthLogs: parseHealthLogs(item.healthLogs),
-    ...parseNutritionState(item, seedMissingHabits),
+    ...nutrition,
+    mealPresets: parseMealPresets(item.mealPresets, nutrition.foodPresets),
+    mealDayLogs: parseMealDayLogs(item.mealDayLogs, parseMealPresets(item.mealPresets, nutrition.foodPresets)),
+    waterLogs: parseWaterLogs(item.waterLogs),
+    bowelLogs: parseBowelLogs(item.bowelLogs),
   }
 }
 
@@ -257,6 +274,10 @@ export function hasDailyPayload(raw: Record<string, unknown>): boolean {
     raw.measurements !== undefined ||
     raw.goals !== undefined ||
     raw.healthLogs !== undefined ||
+    raw.mealPresets !== undefined ||
+    raw.mealDayLogs !== undefined ||
+    raw.waterLogs !== undefined ||
+    raw.bowelLogs !== undefined ||
     hasNutritionPayload(raw)
   )
 }
@@ -294,6 +315,19 @@ export function mergeDailyImport(
     for (const item of parseEnergyOverrides(raw.energyOverrides)) energyMap.set(item.date, item)
   }
 
+  const mealDayMap = new Map(current.mealDayLogs.map((log) => [log.date, log]))
+  if (raw.mealDayLogs !== undefined) {
+    for (const log of incoming.mealDayLogs) mealDayMap.set(log.date, log)
+  }
+  const waterMap = new Map(current.waterLogs.map((log) => [log.date, log]))
+  if (raw.waterLogs !== undefined) {
+    for (const log of incoming.waterLogs) waterMap.set(log.date, log)
+  }
+  const bowelMap = new Map(current.bowelLogs.map((log) => [log.date, log]))
+  if (raw.bowelLogs !== undefined) {
+    for (const log of incoming.bowelLogs) bowelMap.set(log.date, log)
+  }
+
   return {
     habits: raw.habits !== undefined ? incoming.habits : current.habits,
     dailyLogs: [...logMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
@@ -310,6 +344,10 @@ export function mergeDailyImport(
     supplementLogs: [...supplementLogMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
     nutrition: raw.nutrition !== undefined ? parseNutritionSettings(raw.nutrition) : current.nutrition,
     energyOverrides: [...energyMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    mealPresets: raw.mealPresets !== undefined ? incoming.mealPresets : current.mealPresets,
+    mealDayLogs: [...mealDayMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    waterLogs: [...waterMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    bowelLogs: [...bowelMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
   }
 }
 
