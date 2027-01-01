@@ -8,34 +8,35 @@ function parseTimeMs(value: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null
 }
 
-export function lastCompletedSetAt(workout: Workout): number | null {
-  let latest: number | null = null
+function completedSetTimes(workout: Workout): number[] {
+  const times: number[] = []
   for (const exercise of workout.exercises) {
     for (const set of exercise.sets) {
       if (!set.completed) continue
       const at = parseTimeMs(set.completedAt)
-      if (at == null) continue
-      if (latest == null || at > latest) latest = at
+      if (at != null) times.push(at)
     }
   }
-  return latest
+  return times.sort((a, b) => a - b)
 }
 
-export function workoutStartMs(workout: Workout, fallbackStartMs: number | null = null): number | null {
-  return parseTimeMs(workout.startedAt) ?? fallbackStartMs
+export function firstCompletedSetAt(workout: Workout): number | null {
+  return completedSetTimes(workout)[0] ?? null
+}
+
+export function lastCompletedSetAt(workout: Workout): number | null {
+  const times = completedSetTimes(workout)
+  return times.length > 0 ? times[times.length - 1]! : null
 }
 
 export function resolveWorkoutEndMs(input: {
   workout: Workout
   lastActiveAt: number | null
-  now?: number
 }): number | null {
   const lastSet = lastCompletedSetAt(input.workout)
   if (lastSet != null) return lastSet
   if (input.lastActiveAt != null && Number.isFinite(input.lastActiveAt)) return input.lastActiveAt
-  const started = parseTimeMs(input.workout.startedAt)
-  if (started != null) return started
-  return input.now ?? null
+  return null
 }
 
 export function resolveWorkoutDurationMinutes(input: {
@@ -48,15 +49,13 @@ export function resolveWorkoutDurationMinutes(input: {
     const typed = workout.cardio?.durationMinutes ?? workout.durationMinutes
     return typed && typed > 0 ? typed : 0
   }
-  if (workout.durationMinutes > 0 && lastCompletedSetAt(workout) == null && !workout.startedAt) {
-    return workout.durationMinutes
+
+  const first = firstCompletedSetAt(workout)
+  const last = lastCompletedSetAt(workout)
+  if (first != null && last != null && last >= first) {
+    return durationMinutesFromElapsed(last - first)
   }
 
-  const start = workoutStartMs(workout, input.fallbackStartMs ?? null)
-  const end = resolveWorkoutEndMs({ workout, lastActiveAt: input.lastActiveAt })
-  if (start != null && end != null && end >= start) {
-    return durationMinutesFromElapsed(end - start)
-  }
   if (workout.durationMinutes > 0) return workout.durationMinutes
   return 0
 }
