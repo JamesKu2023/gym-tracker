@@ -26,7 +26,7 @@ import {
 
 describe('per-exercise rest recommendations', () => {
   it('gives every library exercise its own rest seconds and tier label', () => {
-    expect(EXERCISE_LIBRARY).toHaveLength(69)
+    expect(EXERCISE_LIBRARY).toHaveLength(68)
     for (const exercise of EXERCISE_LIBRARY) {
       const rec = recommendRest(exercise.name)
       expect(rec.defaultSeconds).toBe(exercise.restSeconds)

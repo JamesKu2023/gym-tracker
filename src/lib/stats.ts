@@ -1,5 +1,6 @@
 import type { MuscleGroup, Workout } from '../types'
 import { exerciseKey } from './compare'
+import { canonicalExerciseName } from './exercises'
 import { exerciseMetric, workoutVolume } from './volume'
 
 export interface TrendPoint {
@@ -78,7 +79,12 @@ export function uniqueExercises(workouts: Workout[]): { name: string; equipment:
   for (const workout of workouts) {
     for (const exercise of workout.exercises) {
       const key = exerciseKey(exercise.name, exercise.equipment)
-      if (!map.has(key)) map.set(key, { name: exercise.name, equipment: exercise.equipment })
+      if (!map.has(key)) {
+        map.set(key, {
+          name: canonicalExerciseName(exercise.name),
+          equipment: (exercise.equipment ?? '').trim(),
+        })
+      }
     }
   }
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))

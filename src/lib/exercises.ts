@@ -45,23 +45,42 @@ function item(
 }
 
 export const EXERCISE_LIBRARY: LibraryExercise[] = [
-  item('chest-bb-bench', '杠铃卧推', '胸', 'barbell', 150, 'upper_compound', '', ['平板卧推', '卧推']),
-  item('chest-bb-incline', '上斜杠铃卧推', '胸', 'barbell', 150, 'upper_compound', '', ['上斜卧推']),
-  item('chest-bb-decline', '下斜杠铃卧推', '胸', 'barbell', 150, 'upper_compound'),
+  item('chest-bb-bench', '杠铃卧推', '胸', 'barbell', 150, 'upper_compound', '', [
+    '平板卧推',
+    '卧推',
+    '平板杠铃卧推',
+    '杠铃平板卧推',
+  ]),
+  item('chest-bb-incline', '上斜杠铃卧推', '胸', 'barbell', 150, 'upper_compound', '', ['上斜卧推', '杠铃上斜卧推']),
+  item('chest-bb-decline', '下斜杠铃卧推', '胸', 'barbell', 150, 'upper_compound', '', ['下斜卧推', '杠铃下斜卧推']),
   item('chest-db-incline', '上斜哑铃卧推', '胸', 'dumbbell_single', 120, 'upper_compound', '', ['上斜哑铃']),
   item('chest-db-flat', '平板哑铃卧推', '胸', 'dumbbell_single', 120, 'upper_compound', '', ['哑铃卧推']),
   item('chest-db-fly', '哑铃飞鸟', '胸', 'dumbbell_single', 60, 'isolation', '', ['飞鸟']),
-  item('chest-cable-fly', '龙门架夹胸', '胸', 'machine', 60, 'isolation', '', ['绳索夹胸', '夹胸']),
+  item('chest-cable-fly', '龙门架夹胸', '胸', 'machine', 60, 'isolation', '', ['绳索夹胸', '夹胸', '龙门架绳索夹胸']),
   item('chest-pec-deck', '蝴蝶机夹胸', '胸', 'machine', 60, 'isolation', '', ['蝴蝶机', '夹胸机']),
   item('chest-machine-press', '器械推胸', '胸', 'machine', 90, 'machine_medium', '', ['坐姿推胸']),
   item('chest-pushup', '俯卧撑', '胸', 'bodyweight', 90, 'machine_medium'),
   item('chest-dips', '双杠臂屈伸', '胸', 'bodyweight', 120, 'upper_compound', '', ['双杠臂屈伸（胸）', '臂屈伸']),
 
-  item('back-pullup', '自重引体向上', '背', 'bodyweight', 150, 'upper_compound', '', ['引体向上', '自重引体', '引体']),
-  item('back-weighted-pullup', '负重引体向上', '背', 'bodyweight', 150, 'upper_compound', '', ['负重引体']),
+  item('back-pullup', '自重引体向上', '背', 'bodyweight', 150, 'upper_compound', '', [
+    '引体向上',
+    '自重引体',
+    '引体',
+    '中立握引体向上',
+    '对握引体向上',
+  ]),
+  item('back-weighted-pullup', '负重引体向上', '背', 'bodyweight', 150, 'upper_compound', '', [
+    '负重引体',
+    '中立握负重引体向上',
+    '对握负重引体向上',
+  ]),
   item('back-lat-pulldown', '高位下拉', '背', 'machine', 90, 'machine_medium', '', ['下拉']),
   item('back-seated-row', '坐姿划船', '背', 'machine', 120, 'upper_compound', '', ['坐姿绳索划船']),
-  item('back-bb-row', '杠铃划船', '背', 'barbell', 150, 'upper_compound', '', ['俯身划船']),
+  item('back-bb-row', '杠铃划船', '背', 'barbell', 150, 'upper_compound', '', [
+    '俯身划船',
+    '杠铃俯身划船',
+    '俯身杠铃划船',
+  ]),
   item('back-db-row', '单臂哑铃划船', '背', 'dumbbell_single', 120, 'upper_compound', '', ['哑铃划船']),
   item('back-tbar-row', 'T杠划船', '背', 'barbell', 150, 'upper_compound'),
   item('back-reverse-pec', '反向蝴蝶机', '背', 'machine', 60, 'isolation', '', ['反向飞鸟机', '后束']),
@@ -71,12 +90,24 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
   item('back-rdl', '罗马尼亚硬拉', '背', 'barbell', 180, 'lower_heavy', '', ['RDL']),
   item('back-assisted-pullup', '辅助引体向上', '背', 'machine', 90, 'machine_medium', '', ['助力引体']),
 
-  item('legs-bb-squat', '杠铃深蹲', '腿', 'barbell', 180, 'lower_heavy', '', ['深蹲', '颈后深蹲']),
+  item('legs-bb-squat', '杠铃深蹲', '腿', 'barbell', 180, 'lower_heavy', '', [
+    '深蹲',
+    '颈后深蹲',
+    '杠铃颈后深蹲',
+    '颈后杠铃深蹲',
+  ]),
   item('legs-front-squat', '前蹲', '腿', 'barbell', 180, 'lower_heavy', '', ['杠铃前蹲']),
-  item('legs-leg-press', '倒蹬腿举', '腿', 'machine', 180, 'lower_heavy', '', ['腿举', '倒蹬']),
+  item('legs-leg-press', '倒蹬腿举', '腿', 'machine', 180, 'lower_heavy', '', [
+    '腿举',
+    '倒蹬',
+    '45°腿举',
+    '45度腿举',
+    '45°倒蹬',
+    '45度倒蹬',
+  ]),
   item('legs-hack-squat', '哈克深蹲', '腿', 'machine', 180, 'lower_heavy'),
   item('legs-seated-curl', '坐姿腿弯举', '腿', 'machine', 90, 'machine_medium', '', ['腿弯举']),
-  item('legs-lying-curl', '俯卧腿弯举', '腿', 'machine', 90, 'machine_medium'),
+  item('legs-lying-curl', '俯卧腿弯举', '腿', 'machine', 90, 'machine_medium', '', ['躺姿腿弯举']),
   item('legs-extension', '坐姿腿屈伸', '腿', 'machine', 90, 'machine_medium', '', ['腿屈伸']),
   item('legs-standing-calf', '站姿提踵', '腿', 'machine', 60, 'isolation', '', ['提踵']),
   item('legs-seated-calf', '坐姿提踵', '腿', 'machine', 60, 'isolation'),
@@ -86,9 +117,12 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
   item('legs-abduction', '髋外展', '腿', 'machine', 60, 'isolation', '', ['坐姿髋外展']),
   item('legs-adduction', '髋内收', '腿', 'machine', 60, 'isolation'),
 
-  item('shoulders-db-press', '哑铃推举', '肩', 'dumbbell_single', 120, 'upper_compound', '', ['哑铃推肩']),
+  item('shoulders-db-press', '哑铃推举', '肩', 'dumbbell_single', 120, 'upper_compound', '', [
+    '哑铃推肩',
+    '坐姿哑铃推肩',
+    '坐姿哑铃推举',
+  ]),
   item('shoulders-bb-press', '杠铃推举', '肩', 'barbell', 150, 'upper_compound', '', ['站姿推举', '实力推']),
-  item('shoulders-seated-press', '坐姿哑铃推肩', '肩', 'dumbbell_single', 120, 'upper_compound'),
   item('shoulders-lateral', '哑铃侧平举', '肩', 'dumbbell_single', 60, 'isolation', '', ['侧平举']),
   item('shoulders-cable-lateral', '绳索侧平举', '肩', 'machine', 60, 'isolation'),
   item('shoulders-front-raise', '哑铃前平举', '肩', 'dumbbell_single', 60, 'isolation', '', ['前平举']),
@@ -144,9 +178,14 @@ export function searchLibrary(
 export function findLibraryExercise(name: string): LibraryExercise | undefined {
   const needle = normalizeSearch(name)
   if (!needle) return undefined
-  return EXERCISE_LIBRARY.find(
-    (exercise) =>
-      normalizeSearch(exercise.name) === needle ||
-      exercise.aliases.some((alias) => normalizeSearch(alias) === needle),
+  const byName = EXERCISE_LIBRARY.find((exercise) => normalizeSearch(exercise.name) === needle)
+  if (byName) return byName
+  return EXERCISE_LIBRARY.find((exercise) =>
+    exercise.aliases.some((alias) => normalizeSearch(alias) === needle),
   )
+}
+
+/** Canonical library name for matching; unknown names stay trimmed originals. */
+export function canonicalExerciseName(name: string): string {
+  return findLibraryExercise(name)?.name ?? name.trim()
 }
