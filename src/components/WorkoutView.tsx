@@ -14,6 +14,7 @@ import {
   cycleRestAudioMode,
   playCoachCue,
   previewCoachCues,
+  prepareRestAudio,
   unlockRestAudio,
   vibrateRestDone,
 } from '../lib/audio'
@@ -86,7 +87,10 @@ function useNow(intervalMs = 250): number {
   useEffect(() => {
     const tick = () => setNow(Date.now())
     const timer = window.setInterval(tick, intervalMs)
-    const onVisible = () => tick()
+    const onVisible = () => {
+      prepareRestAudio()
+      tick()
+    }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
     window.addEventListener('pageshow', onVisible)
@@ -195,12 +199,19 @@ export function WorkoutView({
 
   const update = (patch: Partial<Workout>) => onChange({ ...cloneWorkout(workout), ...patch })
 
+  const markFirstSetStart = (next: Workout) => {
+    if (next.firstSetStartedAt) return next
+    const alreadyCompleted = next.exercises.some((exercise) => exercise.sets.some((set) => set.completed))
+    if (alreadyCompleted) return next
+    return { ...next, firstSetStartedAt: new Date().toISOString() }
+  }
+
   const updateExercise = (exerciseId: string, updater: (exercise: Exercise) => Exercise) => {
     const next = cloneWorkout(workout)
     next.exercises = next.exercises.map((exercise) =>
       exercise.id === exerciseId ? updater(exercise) : exercise,
     )
-    onChange(next)
+    onChange(markFirstSetStart(next))
   }
 
   const bumpSet = (exerciseId: string, index: number, patch: Partial<WorkoutSet>) => {
@@ -628,7 +639,10 @@ function ExerciseCard({
           <button
             className={`set-check-btn ${set.completed ? 'done' : 'todo'}`}
             onClick={() => {
-              onBump(index, { completed: !set.completed })
+              onBump(index, {
+                completed: !set.completed,
+                completedAt: !set.completed ? new Date().toISOString() : null,
+              })
               if (!set.completed) onCompleted(index)
             }}
           >

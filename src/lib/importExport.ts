@@ -39,6 +39,9 @@ function parseSet(raw: unknown): WorkoutSet {
     reps: asNumber(item.reps, 0),
     rir: rirRaw === null || rirRaw === undefined || rirRaw === '' ? null : asNumber(rirRaw, 0),
     completed: Boolean(item.completed),
+    ...(typeof item.completedAt === 'string' && item.completedAt.trim()
+      ? { completedAt: item.completedAt.trim() }
+      : {}),
   }
 }
 
@@ -98,6 +101,7 @@ function parseWorkout(raw: unknown, index: number): Workout {
     kind: item.kind === 'cardio' ? 'cardio' : 'strength',
     cardio: parseCardioMetrics(item.cardio),
     startedAt: asString(item.startedAt) || null,
+    firstSetStartedAt: asString(item.firstSetStartedAt) || null,
     endedAt: asString(item.endedAt) || null,
     watch: parseWatchWorkout(item.watch, date),
     autoClosed: Boolean(item.autoClosed),

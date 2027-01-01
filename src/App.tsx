@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CardioView } from './components/CardioView'
 import { DailyView } from './components/DailyView'
 import { HistoryView } from './components/HistoryView'
@@ -7,14 +7,16 @@ import { ImportModal, type ImportMode } from './components/ImportModal'
 import { TemplateEditor } from './components/TemplateEditor'
 import { TrendsView } from './components/TrendsView'
 import { WorkoutView } from './components/WorkoutView'
-import { parseRestAudioMode, unlockRestAudio } from './lib/audio'
+import { parseRestAudioMode, prepareRestAudio, unlockRestAudio } from './lib/audio'
 import {
   autoCloseToast,
-  COMPLETE_AUTO_CLOSE_DELAY_MS,
+  completeSaveHint,
   evaluateAutoClose,
   hasSavableProgress,
   isSessionFullyComplete,
+  remainingCompleteSaveMs,
 } from './lib/autoClose'
+import { resolveWorkoutDurationMinutes, resolveWorkoutEndedAt } from './lib/duration'
 import { createCardioWorkout } from './lib/cardio'
 import { exerciseKey, findPreviousExercise } from './lib/compare'
 import { mergeDailyImport, parseDailyState } from './lib/daily'
@@ -34,8 +36,7 @@ import {
   smartMergeWorkouts,
   workoutsToCsv,
 } from './lib/importExport'
-import { durationMinutesFromElapsed } from './lib/rest'
-import { ensureSessionClock, sessionElapsedMs, startSessionClock } from './lib/sessionClock'
+import { ensureSessionClock, startSessionClock } from './lib/sessionClock'
 import { dailyFromAppData, loadAppData, saveAppData, templatesFromAppData } from './lib/storage'
 import { createWorkoutFromTemplate } from './lib/templates'
 import { applyWatchWorkouts, mergeWatchWorkoutLists } from './lib/watchWorkouts'
@@ -60,19 +61,16 @@ function sortWorkouts(workouts: Workout[]): Workout[] {
 
 function finalizeWorkout(
   workout: Workout,
-  elapsedMs: number | null,
+  lastActiveAt: number | null,
   autoReason: AutoCloseReason | null = null,
+  fallbackStartMs: number | null = null,
 ): Workout {
-  const durationMinutes =
-    workout.durationMinutes > 0
-      ? workout.durationMinutes
-      : workout.cardio?.durationMinutes && workout.cardio.durationMinutes > 0
-        ? workout.cardio.durationMinutes
-        : elapsedMs != null
-          ? durationMinutesFromElapsed(elapsedMs)
-          : 0
-
-  const endedAt = workout.endedAt ?? new Date().toISOString()
+  const durationMinutes = resolveWorkoutDurationMinutes({
+    workout,
+    lastActiveAt,
+    fallbackStartMs,
+  })
+  const endedAt = resolveWorkoutEndedAt({ workout, lastActiveAt })
   if (isCardioWorkout(workout)) {
     return normalizeWorkout({
       ...workout,
@@ -112,21 +110,39 @@ function applyForgottenDraftClose(data: ReturnType<typeof loadAppData>): {
   const decision = evaluateAutoClose({
     workout: data.draft,
     lastActiveAt: data.draftUpdatedAt ?? null,
+    completeSince: data.draftCompleteSince ?? null,
     now: Date.now(),
     today: todayIsoDate(),
   })
   if (!decision.close || !decision.reason) return { data, toast: '' }
   if (!decision.save) {
     return {
-      data: { ...data, draft: null, sessionClock: null, restTimer: null, draftUpdatedAt: null },
+      data: {
+        ...data,
+        draft: null,
+        sessionClock: null,
+        restTimer: null,
+        draftUpdatedAt: null,
+        draftCompleteSince: null,
+      },
       toast: autoCloseToast(decision.reason, false),
     }
   }
-  const elapsed = data.sessionClock ? sessionElapsedMs(data.sessionClock) : null
-  const finished = finalizeWorkout(data.draft, elapsed, decision.reason)
+  const fallbackStartMs =
+    data.sessionClock?.runningSince != null
+      ? data.sessionClock.runningSince - data.sessionClock.elapsedBeforeMs
+      : data.draftUpdatedAt
+  const finished = finalizeWorkout(data.draft, data.draftUpdatedAt ?? null, decision.reason, fallbackStartMs)
   if (!canSaveWorkout(finished) && !hasSavableProgress(data.draft)) {
     return {
-      data: { ...data, draft: null, sessionClock: null, restTimer: null, draftUpdatedAt: null },
+      data: {
+        ...data,
+        draft: null,
+        sessionClock: null,
+        restTimer: null,
+        draftUpdatedAt: null,
+        draftCompleteSince: null,
+      },
       toast: autoCloseToast(decision.reason, false),
     }
   }
@@ -138,6 +154,7 @@ function applyForgottenDraftClose(data: ReturnType<typeof loadAppData>): {
       sessionClock: null,
       restTimer: null,
       draftUpdatedAt: null,
+      draftCompleteSince: null,
     },
     toast: autoCloseToast(decision.reason, true),
   }
@@ -214,7 +231,9 @@ export default function App() {
   const [daily, setDaily] = useState<DailyState>(() => dailyFromAppData(initial))
   const [watchWorkouts, setWatchWorkouts] = useState<WatchWorkoutSummary[]>(initial.watchWorkouts ?? [])
   const [draftUpdatedAt, setDraftUpdatedAt] = useState<number | null>(initial.draftUpdatedAt ?? null)
+  const [draftCompleteSince, setDraftCompleteSince] = useState<number | null>(initial.draftCompleteSince ?? null)
   const [autoCloseHint, setAutoCloseHint] = useState('')
+  const draftWatchReady = useRef(false)
 
   useEffect(() => {
     saveAppData({
@@ -230,6 +249,7 @@ export default function App() {
       templates,
       watchWorkouts,
       draftUpdatedAt: draft ? draftUpdatedAt : null,
+      draftCompleteSince: draft ? draftCompleteSince : null,
     })
   }, [
     workouts,
@@ -243,6 +263,7 @@ export default function App() {
     templates,
     watchWorkouts,
     draftUpdatedAt,
+    draftCompleteSince,
   ])
 
   useEffect(() => {
@@ -262,10 +283,14 @@ export default function App() {
 
   const persistFinished = (
     workout: Workout,
-    elapsedMs: number | null,
+    lastActiveAt: number | null,
     autoReason: AutoCloseReason | null = null,
   ) => {
-    const finished = finalizeWorkout(workout, elapsedMs, autoReason)
+    const fallbackStartMs =
+      sessionClock?.runningSince != null
+        ? sessionClock.runningSince - sessionClock.elapsedBeforeMs
+        : lastActiveAt
+    const finished = finalizeWorkout(workout, lastActiveAt, autoReason, fallbackStartMs)
     if (!canSaveWorkout(finished)) {
       showToast(isCardioWorkout(workout) ? '请先填写有氧时长或距离再保存' : '请至少完成一组再保存')
       return false
@@ -276,16 +301,34 @@ export default function App() {
 
   const closeDraft = (reason: AutoCloseReason | null, savedMessage: string) => {
     if (!draft) return
-    if (persistFinished(draft, sessionClock ? sessionElapsedMs(sessionClock) : 0, reason)) {
+    if (persistFinished(draft, draftUpdatedAt, reason)) {
       setDraft(null)
       setSessionClock(null)
       setRestTimer(null)
       setDraftUpdatedAt(null)
+      setDraftCompleteSince(null)
       setAutoCloseHint('')
       setTab('history')
       showToast(savedMessage)
     }
   }
+
+  useEffect(() => {
+    if (!draftWatchReady.current) {
+      draftWatchReady.current = true
+      if (draft && isSessionFullyComplete(draft) && hasSavableProgress(draft) && draftCompleteSince == null) {
+        setDraftCompleteSince(Date.now())
+      }
+      return
+    }
+    if (!draft || editing || !isSessionFullyComplete(draft) || !hasSavableProgress(draft)) {
+      setDraftCompleteSince(null)
+      return
+    }
+    setDraftCompleteSince(Date.now())
+    // Restart the 15-minute save wait whenever the completed draft is edited.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, editing])
 
   useEffect(() => {
     if (!draft || editing) {
@@ -294,16 +337,25 @@ export default function App() {
     }
     if (!isSessionFullyComplete(draft) || !hasSavableProgress(draft)) {
       setAutoCloseHint('')
+      setDraftCompleteSince(null)
       return
     }
-    setAutoCloseHint('全部计划已完成，即将自动结束并保存')
-    const timer = window.setTimeout(() => {
+    const since = draftCompleteSince ?? Date.now()
+    if (draftCompleteSince == null) setDraftCompleteSince(since)
+    const tick = () => setAutoCloseHint(completeSaveHint(since, Date.now()))
+    tick()
+    const remaining = remainingCompleteSaveMs(since, Date.now())
+    const saveTimer = window.setTimeout(() => {
       closeDraft('complete', autoCloseToast('complete', true))
-    }, COMPLETE_AUTO_CLOSE_DELAY_MS)
-    return () => window.clearTimeout(timer)
-    // closeDraft depends on draft/sessionClock; re-run when those change.
+    }, remaining)
+    const hintTimer = window.setInterval(tick, 30_000)
+    return () => {
+      window.clearTimeout(saveTimer)
+      window.clearInterval(hintTimer)
+    }
+    // closeDraft depends on draft; re-run when those change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, editing, sessionClock])
+  }, [draft, editing, draftCompleteSince])
 
   useEffect(() => {
     const maybeCloseIdle = () => {
@@ -311,23 +363,27 @@ export default function App() {
       const decision = evaluateAutoClose({
         workout: draft,
         lastActiveAt: draftUpdatedAt,
+        completeSince: draftCompleteSince,
         now: Date.now(),
         today: todayIsoDate(),
       })
       if (!decision.close || !decision.reason) return
-      if (decision.reason === 'complete') return
       if (!decision.save) {
         setDraft(null)
         setSessionClock(null)
         setRestTimer(null)
         setDraftUpdatedAt(null)
+        setDraftCompleteSince(null)
         showToast(autoCloseToast(decision.reason, false))
         return
       }
       closeDraft(decision.reason, autoCloseToast(decision.reason, true))
     }
     const onVisible = () => {
-      if (document.visibilityState === 'visible') maybeCloseIdle()
+      if (document.visibilityState === 'visible') {
+        prepareRestAudio()
+        maybeCloseIdle()
+      }
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('pageshow', onVisible)
@@ -338,7 +394,7 @@ export default function App() {
       window.clearInterval(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, draftUpdatedAt, editing, sessionClock])
+  }, [draft, draftUpdatedAt, draftCompleteSince, editing, sessionClock])
 
   const startWorkout = (group: Exclude<MuscleGroup, '其他'>) => {
     if (draft && !window.confirm('已有进行中的训练，开始新训练会覆盖当前草稿。继续？')) return
@@ -355,6 +411,7 @@ export default function App() {
     setSessionClock(startSessionClock(workout.id))
     setRestTimer(null)
     setDraftUpdatedAt(Date.now())
+    setDraftCompleteSince(null)
     setEditing(null)
   }
 
@@ -367,6 +424,7 @@ export default function App() {
     setSessionClock(startSessionClock(workout.id))
     setRestTimer(null)
     setDraftUpdatedAt(Date.now())
+    setDraftCompleteSince(null)
     setEditing(null)
   }
 
@@ -433,7 +491,7 @@ export default function App() {
           }}
           onFinish={() => {
             if (editing) {
-              if (persistFinished(editing, null)) {
+              if (persistFinished(editing, Date.now())) {
                 setEditing(null)
                 setTab('history')
                 showToast('有氧记录已更新')
@@ -452,6 +510,7 @@ export default function App() {
               setSessionClock(null)
               setRestTimer(null)
               setDraftUpdatedAt(null)
+              setDraftCompleteSince(null)
             }
           }}
         />
@@ -483,7 +542,7 @@ export default function App() {
           }}
           onFinish={() => {
             if (editing) {
-              if (persistFinished(editing, null)) {
+              if (persistFinished(editing, Date.now())) {
                 setEditing(null)
                 setTab('history')
                 showToast('训练已更新')
@@ -502,6 +561,7 @@ export default function App() {
               setSessionClock(null)
               setRestTimer(null)
               setDraftUpdatedAt(null)
+              setDraftCompleteSince(null)
             }
           }}
         />
@@ -517,6 +577,8 @@ export default function App() {
               onResume={() => undefined}
               onImport={() => setImportOpen(true)}
               onEditTemplates={() => setTemplatesOpen(true)}
+              onOpenDaily={() => setTab('daily')}
+              onToast={showToast}
             />
           ) : null}
           {tab === 'daily' ? (

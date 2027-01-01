@@ -20,6 +20,7 @@ const EMPTY: AppData = {
   templates: defaultTemplates(),
   watchWorkouts: [],
   draftUpdatedAt: null,
+  draftCompleteSince: null,
 }
 
 function asClock(value: unknown): SessionClock | null {
@@ -79,6 +80,7 @@ export function loadAppData(): AppData {
       : []
     const draft = parsed.draft ? normalizeWorkout(parsed.draft) : null
     const draftUpdatedAt = Number(parsed.draftUpdatedAt)
+    const draftCompleteSince = Number(parsed.draftCompleteSince)
     return {
       workouts,
       draft,
@@ -92,6 +94,7 @@ export function loadAppData(): AppData {
       templates: parseTemplates(parsed.templates),
       watchWorkouts: parseWatchWorkouts(parsed.watchWorkouts),
       draftUpdatedAt: Number.isFinite(draftUpdatedAt) ? draftUpdatedAt : null,
+      draftCompleteSince: Number.isFinite(draftCompleteSince) ? draftCompleteSince : null,
     }
   } catch {
     return { ...EMPTY, ...defaultDailyState(), templates: defaultTemplates() }
@@ -119,6 +122,7 @@ export function saveAppData(data: AppData): void {
       templates: parseTemplates(data.templates),
       watchWorkouts: parseWatchWorkouts(data.watchWorkouts),
       draftUpdatedAt: data.draft ? data.draftUpdatedAt ?? Date.now() : null,
+      draftCompleteSince: data.draft ? data.draftCompleteSince ?? null : null,
     }),
   )
 }
