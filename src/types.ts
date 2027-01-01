@@ -122,6 +122,74 @@ export interface BodyGoals {
   targetWaistCm: number | null
 }
 
+export interface FoodPreset {
+  id: string
+  name: string
+  defaultGrams: number
+  kcalPer100g: number
+  proteinPer100g: number
+  carbsPer100g: number
+  fatPer100g: number
+  order: number
+}
+
+export interface FoodEntry {
+  id: string
+  presetId: string | null
+  name: string
+  grams: number
+  kcalPer100g: number
+  proteinPer100g: number
+  carbsPer100g: number
+  fatPer100g: number
+}
+
+export interface FoodLog {
+  date: string
+  entries: FoodEntry[]
+}
+
+export type SupplementCategory = 'supplement' | 'medication'
+export type SupplementSlot = 'morning' | 'preworkout' | 'postworkout' | 'evening' | 'bedtime' | 'any'
+
+export interface SupplementItem {
+  id: string
+  name: string
+  category: SupplementCategory
+  dose: string
+  slot: SupplementSlot
+  note: string
+  enabled: boolean
+  order: number
+}
+
+export interface SupplementLog {
+  date: string
+  checkedIds: string[]
+}
+
+export type NutritionSex = 'male' | 'female'
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active'
+export type GoalMode = 'cut' | 'maintain' | 'bulk'
+
+export interface NutritionSettings {
+  weightKg: number | null
+  heightCm: number | null
+  age: number | null
+  sex: NutritionSex | null
+  activityLevel: ActivityLevel
+  baseExpenditureOverride: number | null
+  goalMode: GoalMode
+  targetDeltaKcal: number
+  proteinGPerKg: number | null
+  proteinTargetGrams: number | null
+}
+
+export interface EnergyOverride {
+  date: string
+  exerciseBurnKcal: number | null
+}
+
 export interface HealthLog {
   date: string
   sleepHours: number | null
@@ -158,6 +226,12 @@ export interface DailyState {
   measurements: BodyMeasurement[]
   goals: BodyGoals
   healthLogs: HealthLog[]
+  foodPresets: FoodPreset[]
+  foodLogs: FoodLog[]
+  supplementItems: SupplementItem[]
+  supplementLogs: SupplementLog[]
+  nutrition: NutritionSettings
+  energyOverrides: EnergyOverride[]
 }
 
 export interface ExportPayload {
@@ -169,6 +243,12 @@ export interface ExportPayload {
   measurements?: BodyMeasurement[]
   goals?: BodyGoals
   healthLogs?: HealthLog[]
+  foodPresets?: FoodPreset[]
+  foodLogs?: FoodLog[]
+  supplementItems?: SupplementItem[]
+  supplementLogs?: SupplementLog[]
+  nutrition?: NutritionSettings
+  energyOverrides?: EnergyOverride[]
   templates?: PlanTemplates
   watchWorkouts?: WatchWorkoutSummary[]
 }
@@ -205,6 +285,12 @@ export interface AppData {
   measurements?: BodyMeasurement[]
   goals?: BodyGoals
   healthLogs?: HealthLog[]
+  foodPresets?: FoodPreset[]
+  foodLogs?: FoodLog[]
+  supplementItems?: SupplementItem[]
+  supplementLogs?: SupplementLog[]
+  nutrition?: NutritionSettings
+  energyOverrides?: EnergyOverride[]
   templates?: PlanTemplates
   watchWorkouts?: WatchWorkoutSummary[]
   draftUpdatedAt?: number | null

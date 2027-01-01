@@ -1,4 +1,4 @@
-const CACHE = 'gym-tracker-v16'
+const CACHE = 'gym-tracker-v17'
 const BASE = '/gym-tracker/'
 const PRECACHE = [
   BASE,

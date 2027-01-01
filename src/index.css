@@ -385,6 +385,47 @@ select {
   color: #042f2e;
 }
 
+.goal-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--line);
+}
+
+.goal-toggle button {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 8px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 750;
+}
+
+.goal-toggle button.active {
+  background: var(--accent);
+  color: #042f2e;
+}
+
+.food-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.food-chip {
+  display: grid;
+  gap: 2px;
+  min-width: 76px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.45);
+  text-align: left;
+}
+
 .progress-track {
   height: 8px;
   overflow: hidden;

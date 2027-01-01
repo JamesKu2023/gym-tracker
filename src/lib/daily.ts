@@ -11,6 +11,17 @@ import type {
 } from '../types'
 import { mergeHealthLogs, parseHealthLogs } from './health'
 import { isIsoDate, lastSevenDays, shiftIsoDate, uid } from './ids'
+import {
+  defaultNutritionState,
+  hasNutritionPayload,
+  parseEnergyOverrides,
+  parseFoodLogs,
+  parseFoodPresets,
+  parseNutritionSettings,
+  parseNutritionState,
+  parseSupplementItems,
+  parseSupplementLogs,
+} from './nutrition'
 
 export const HABIT_SCOPES: HabitScope[] = ['all', 'training', 'rest']
 
@@ -107,6 +118,7 @@ export function defaultDailyState(): DailyState {
     measurements: [],
     goals: defaultGoals(),
     healthLogs: [],
+    ...defaultNutritionState(),
   }
 }
 
@@ -234,6 +246,7 @@ export function parseDailyState(raw: unknown, seedMissingHabits = true): DailySt
     measurements: parseMeasurements(item.measurements),
     goals: parseGoals(item.goals),
     healthLogs: parseHealthLogs(item.healthLogs),
+    ...parseNutritionState(item, seedMissingHabits),
   }
 }
 
@@ -243,7 +256,8 @@ export function hasDailyPayload(raw: Record<string, unknown>): boolean {
     raw.dailyLogs !== undefined ||
     raw.measurements !== undefined ||
     raw.goals !== undefined ||
-    raw.healthLogs !== undefined
+    raw.healthLogs !== undefined ||
+    hasNutritionPayload(raw)
   )
 }
 
@@ -265,6 +279,21 @@ export function mergeDailyImport(
     for (const item of incoming.measurements) measurementMap.set(item.id, item)
   }
 
+  const foodLogMap = new Map(current.foodLogs.map((log) => [log.date, log]))
+  if (raw.foodLogs !== undefined) {
+    for (const log of parseFoodLogs(raw.foodLogs)) foodLogMap.set(log.date, log)
+  }
+
+  const supplementLogMap = new Map(current.supplementLogs.map((log) => [log.date, log]))
+  if (raw.supplementLogs !== undefined) {
+    for (const log of parseSupplementLogs(raw.supplementLogs)) supplementLogMap.set(log.date, log)
+  }
+
+  const energyMap = new Map(current.energyOverrides.map((item) => [item.date, item]))
+  if (raw.energyOverrides !== undefined) {
+    for (const item of parseEnergyOverrides(raw.energyOverrides)) energyMap.set(item.date, item)
+  }
+
   return {
     habits: raw.habits !== undefined ? incoming.habits : current.habits,
     dailyLogs: [...logMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
@@ -274,6 +303,13 @@ export function mergeDailyImport(
     goals: raw.goals !== undefined ? incoming.goals : current.goals,
     healthLogs:
       raw.healthLogs !== undefined ? mergeHealthLogs(current.healthLogs, incoming.healthLogs) : current.healthLogs,
+    foodPresets: raw.foodPresets !== undefined ? parseFoodPresets(raw.foodPresets) : current.foodPresets,
+    foodLogs: [...foodLogMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    supplementItems:
+      raw.supplementItems !== undefined ? parseSupplementItems(raw.supplementItems) : current.supplementItems,
+    supplementLogs: [...supplementLogMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    nutrition: raw.nutrition !== undefined ? parseNutritionSettings(raw.nutrition) : current.nutrition,
+    energyOverrides: [...energyMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
   }
 }
 
