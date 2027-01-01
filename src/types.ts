@@ -55,6 +55,8 @@ export interface WorkoutSet {
   reps: number
   rir: number | null
   completed: boolean
+  /** ISO time when this set was checked. Missing on historical records. */
+  completedAt?: string | null
 }
 
 export interface Exercise {
@@ -204,6 +206,7 @@ export interface AppData {
   templates?: PlanTemplates
   watchWorkouts?: WatchWorkoutSummary[]
   draftUpdatedAt?: number | null
+  draftCompleteSince?: number | null
 }
 
 export type MetricKind = 'volume' | 'reps'

@@ -30,7 +30,7 @@ function pickChineseVoice(): SpeechSynthesisVoice | null {
   }
 }
 
-export function unlockRestAudio(): void {
+export function prepareRestAudio(): void {
   const ctx = getAudioContext()
   if (ctx?.state === 'suspended') {
     void ctx.resume()
@@ -38,13 +38,14 @@ export function unlockRestAudio(): void {
   if (!speechAvailable()) return
   try {
     window.speechSynthesis.resume()
-    const warmup = new SpeechSynthesisUtterance(' ')
-    warmup.volume = 0
-    warmup.lang = 'zh-CN'
-    window.speechSynthesis.speak(warmup)
+    window.speechSynthesis.getVoices()
   } catch {
-    // iOS may reject speech warmup; later cues still fall back to tones.
+    // Resume is best-effort after the page was backgrounded.
   }
+}
+
+export function unlockRestAudio(): void {
+  prepareRestAudio()
 }
 
 function playTones(frequencies: number[], gap: number, duration: number, volume: number): void {
@@ -85,10 +86,11 @@ export function playRestChime(): void {
 export function speakCoach(text: string): boolean {
   if (!speechAvailable() || !text.trim()) return false
   try {
-    const voices = window.speechSynthesis.getVoices()
+    prepareRestAudio()
     const chinese = pickChineseVoice()
-    if (voices.length > 0 && !chinese) return false
-    window.speechSynthesis.cancel()
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel()
+    }
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = 'zh-CN'
     utterance.rate = 1
@@ -103,9 +105,14 @@ export function speakCoach(text: string): boolean {
 
 export function playCoachCue(kind: 'ten' | 'done' | 'complete', mode: RestAudioMode, speech: string): void {
   if (mode === 'mute') return
+  prepareRestAudio()
   if (kind === 'ten') playTenSecondCue()
   else playRestDoneCue()
-  if (mode === 'voice') speakCoach(speech)
+  if (mode !== 'voice') return
+  const delay = kind === 'ten' ? 420 : 680
+  window.setTimeout(() => {
+    speakCoach(speech)
+  }, delay)
 }
 
 export function previewCoachCues(mode: RestAudioMode): void {

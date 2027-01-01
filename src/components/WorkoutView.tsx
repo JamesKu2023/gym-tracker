@@ -14,6 +14,7 @@ import {
   cycleRestAudioMode,
   playCoachCue,
   previewCoachCues,
+  prepareRestAudio,
   unlockRestAudio,
   vibrateRestDone,
 } from '../lib/audio'
@@ -86,7 +87,10 @@ function useNow(intervalMs = 250): number {
   useEffect(() => {
     const tick = () => setNow(Date.now())
     const timer = window.setInterval(tick, intervalMs)
-    const onVisible = () => tick()
+    const onVisible = () => {
+      prepareRestAudio()
+      tick()
+    }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
     window.addEventListener('pageshow', onVisible)
@@ -628,7 +632,10 @@ function ExerciseCard({
           <button
             className={`set-check-btn ${set.completed ? 'done' : 'todo'}`}
             onClick={() => {
-              onBump(index, { completed: !set.completed })
+              onBump(index, {
+                completed: !set.completed,
+                completedAt: !set.completed ? new Date().toISOString() : null,
+              })
               if (!set.completed) onCompleted(index)
             }}
           >

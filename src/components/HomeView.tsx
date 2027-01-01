@@ -1,5 +1,6 @@
 import type { HealthLog, MuscleGroup, Workout } from '../types'
 import { formatDisplayDate, todayIsoDate, weekdayLabel } from '../lib/ids'
+import { HealthSyncPrompt } from './HealthSyncPrompt'
 import { HomeHealthReminder } from './HomeHealthReminder'
 import { sessionProgress } from '../lib/compare'
 import { formatVolume, workoutVolume } from '../lib/volume'
@@ -23,6 +24,8 @@ interface HomeViewProps {
   onResume: () => void
   onImport: () => void
   onEditTemplates: () => void
+  onOpenDaily: () => void
+  onToast: (message: string) => void
 }
 
 export function HomeView({
@@ -34,6 +37,8 @@ export function HomeView({
   onResume,
   onImport,
   onEditTemplates,
+  onOpenDaily,
+  onToast,
 }: HomeViewProps) {
   const last = workouts[0]
   const lastBadge = last ? sessionProgress(workouts, last) : null
@@ -47,14 +52,15 @@ export function HomeView({
         <h1 className="mt-1 text-3xl font-black tracking-tight">健身训练记录</h1>
       </header>
 
+      {todayHealth ? (
+        <p className="muted mb-4 text-xs">今日苹果健康已同步（{todayHealth.date}）</p>
+      ) : (
+        <HealthSyncPrompt onOpenDaily={onOpenDaily} onToast={onToast} />
+      )}
       <HomeHealthReminder date={todayIsoDate()} healthLogs={healthLogs} />
-      <p className="muted mb-4 text-xs">
-        {todayHealth
-          ? `今日苹果健康已同步（${todayHealth.date}）`
-          : latestHealthDate
-            ? `最近一次健康同步：${latestHealthDate}。今日尚未写入。`
-            : '还没有苹果健康同步记录。'}
-      </p>
+      {!todayHealth && latestHealthDate ? (
+        <p className="muted mb-4 text-xs">最近一次健康同步：{latestHealthDate}</p>
+      ) : null}
 
       {draft ? (
         <button className="card mb-4 w-full p-4 text-left" onClick={onResume}>

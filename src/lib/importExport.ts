@@ -39,6 +39,9 @@ function parseSet(raw: unknown): WorkoutSet {
     reps: asNumber(item.reps, 0),
     rir: rirRaw === null || rirRaw === undefined || rirRaw === '' ? null : asNumber(rirRaw, 0),
     completed: Boolean(item.completed),
+    ...(typeof item.completedAt === 'string' && item.completedAt.trim()
+      ? { completedAt: item.completedAt.trim() }
+      : {}),
   }
 }
 
