@@ -29,6 +29,17 @@ export function lastCompletedSetAt(workout: Workout): number | null {
   return times.length > 0 ? times[times.length - 1]! : null
 }
 
+export function resolveWorkoutStartMs(input: {
+  workout: Workout
+  fallbackStartMs?: number | null
+}): number | null {
+  return (
+    parseTimeMs(input.workout.firstSetStartedAt) ??
+    parseTimeMs(input.workout.startedAt) ??
+    (input.fallbackStartMs != null && Number.isFinite(input.fallbackStartMs) ? input.fallbackStartMs : null)
+  )
+}
+
 export function resolveWorkoutEndMs(input: {
   workout: Workout
   lastActiveAt: number | null
@@ -50,10 +61,10 @@ export function resolveWorkoutDurationMinutes(input: {
     return typed && typed > 0 ? typed : 0
   }
 
-  const first = firstCompletedSetAt(workout)
-  const last = lastCompletedSetAt(workout)
-  if (first != null && last != null && last >= first) {
-    return durationMinutesFromElapsed(last - first)
+  const start = resolveWorkoutStartMs(input)
+  const end = lastCompletedSetAt(workout)
+  if (start != null && end != null && end >= start) {
+    return durationMinutesFromElapsed(end - start)
   }
 
   if (workout.durationMinutes > 0) return workout.durationMinutes

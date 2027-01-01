@@ -101,6 +101,7 @@ function parseWorkout(raw: unknown, index: number): Workout {
     kind: item.kind === 'cardio' ? 'cardio' : 'strength',
     cardio: parseCardioMetrics(item.cardio),
     startedAt: asString(item.startedAt) || null,
+    firstSetStartedAt: asString(item.firstSetStartedAt) || null,
     endedAt: asString(item.endedAt) || null,
     watch: parseWatchWorkout(item.watch, date),
     autoClosed: Boolean(item.autoClosed),

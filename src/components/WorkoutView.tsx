@@ -199,12 +199,19 @@ export function WorkoutView({
 
   const update = (patch: Partial<Workout>) => onChange({ ...cloneWorkout(workout), ...patch })
 
+  const markFirstSetStart = (next: Workout) => {
+    if (next.firstSetStartedAt) return next
+    const alreadyCompleted = next.exercises.some((exercise) => exercise.sets.some((set) => set.completed))
+    if (alreadyCompleted) return next
+    return { ...next, firstSetStartedAt: new Date().toISOString() }
+  }
+
   const updateExercise = (exerciseId: string, updater: (exercise: Exercise) => Exercise) => {
     const next = cloneWorkout(workout)
     next.exercises = next.exercises.map((exercise) =>
       exercise.id === exerciseId ? updater(exercise) : exercise,
     )
-    onChange(next)
+    onChange(markFirstSetStart(next))
   }
 
   const bumpSet = (exerciseId: string, index: number, patch: Partial<WorkoutSet>) => {

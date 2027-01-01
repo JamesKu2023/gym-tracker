@@ -82,6 +82,8 @@ export interface Workout {
   kind?: WorkoutKind
   cardio?: CardioMetrics | null
   startedAt?: string | null
+  /** When the first set began. Missing records fall back to startedAt. */
+  firstSetStartedAt?: string | null
   endedAt?: string | null
   watch?: WatchWorkoutSummary | null
   autoClosed?: boolean

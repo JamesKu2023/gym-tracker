@@ -40,6 +40,7 @@ export function normalizeWorkout(raw: Workout): Workout {
     kind,
     cardio: cardio ?? null,
     startedAt: asOptionalIso(raw.startedAt),
+    firstSetStartedAt: asOptionalIso(raw.firstSetStartedAt),
     endedAt: asOptionalIso(raw.endedAt),
     watch,
     autoClosed: Boolean(raw.autoClosed),
