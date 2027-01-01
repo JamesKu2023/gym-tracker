@@ -129,6 +129,7 @@ export function saveAppData(data: AppData): void {
       mealDayLogs: daily.mealDayLogs,
       waterLogs: daily.waterLogs,
       bowelLogs: daily.bowelLogs,
+      scheduleLogs: daily.scheduleLogs,
       templates: parseTemplates(data.templates),
       watchWorkouts: parseWatchWorkouts(data.watchWorkouts),
       draftUpdatedAt: data.draft ? data.draftUpdatedAt ?? Date.now() : null,

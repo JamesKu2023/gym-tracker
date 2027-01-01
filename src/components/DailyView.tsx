@@ -27,6 +27,7 @@ import {
   latestMeasurement,
   loggedThisWeek,
   previousMeasurement,
+  restoreLatestMealDefaults,
   sortedMeasurements,
   upsertDailyLog,
   upsertMeasurement,
@@ -45,6 +46,7 @@ import {
   ensureMealDayLog,
   findBowelLog,
   findMealDayLog,
+  findScheduleLog,
   findWaterLog,
   hasChecklistActivity,
   markWaterTarget,
@@ -54,10 +56,13 @@ import {
   SUPPLEMENT_GROUP_LABELS,
   supplementsInGroup,
   syncFoodLogsFromMeals,
+  toggleScheduleStamp,
   upsertBowelLog,
   upsertMealDayLog,
+  upsertScheduleLog,
   upsertWaterLog,
 } from '../lib/meals'
+import { resolveHrBaseline } from '../lib/heartRate'
 import {
   GOAL_LABELS,
   GOAL_MODES,
@@ -77,6 +82,7 @@ import { BodyTrendChart } from './Chart'
 import { BodySettingsSheet } from './BodySettingsSheet'
 import { FoodCatalogSheet } from './FoodCatalogSheet'
 import { NumericInput } from './NumericInput'
+import { HeartRateDashboard } from './HeartRateDashboard'
 import { RecoveryCard } from './RecoveryCard'
 
 interface DailyViewProps {
@@ -92,6 +98,7 @@ type ExpandKey =
   | 'meal-dinner'
   | 'water'
   | 'bowel'
+  | 'sleep'
   | 'supp-breakfast'
   | 'supp-lunch'
   | 'supp-evening'
@@ -104,7 +111,7 @@ function emptyMeasureForm(date: string) {
 function mealHint(slot: Exclude<MealSlot, 'snack'>, daily: DailyState, checkedAt: string | null): string {
   const time = daily.nutrition.mealTimes[slot]
   if (checkedAt) return `${checkedAt} 已打卡`
-  if (slot === 'dinner') return `${time} · ${daily.nutrition.mealTimes.dinnerFinishBy} 前吃完`
+  if (slot === 'dinner') return `${time} · ${daily.nutrition.mealTimes.dinnerFinishBy} 前吃完，之后禁食`
   return time
 }
 
@@ -147,6 +154,8 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
   const mealLog = ensureMealDayLog(daily.mealDayLogs, date, daily.mealPresets, kind)
   const water = findWaterLog(daily.waterLogs, date)
   const bowel = findBowelLog(daily.bowelLogs, date)
+  const schedule = findScheduleLog(daily.scheduleLogs, date)
+  const hrBaseline = resolveHrBaseline(daily.nutrition, daily.healthLogs, date)
   const suppLog = findSupplementLog(daily.supplementLogs, date)
   const checkedSupps = new Set(suppLog?.checkedIds ?? [])
   const waterTarget = daily.nutrition.waterTargetMl
@@ -195,6 +204,7 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
     supplements: daily.supplementItems,
     checkedIds: suppLog?.checkedIds ?? [],
     kind,
+    schedule,
   })
   const consistency = useMemo(() => {
     return weekConsistency(daily.habits, daily.dailyLogs, workouts, today).map((day) => {
@@ -210,6 +220,7 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
         supplements: daily.supplementItems,
         checkedIds: findSupplementLog(daily.supplementLogs, day.date)?.checkedIds ?? [],
         kind: dayKind,
+        schedule: findScheduleLog(daily.scheduleLogs, day.date),
       })
       return { ...day, ...next }
     })
@@ -361,7 +372,7 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
     const open = expanded === expandKey
     const macros = mealMacros(state.items)
     return (
-      <div key={slot} className={`check-card ${state.checkedAt ? 'checked' : ''}`}>
+      <div key={`meal-${slot}`} className={`check-card ${state.checkedAt ? 'checked' : ''}`}>
         <div className="check-card-main">
           <button
             className={`habit-check ${state.checkedAt ? 'on' : ''}`}
@@ -478,6 +489,17 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
               <button className="btn" onClick={() => saveMealAsDefault(slot)}>
                 设为默认餐单
               </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  if (window.confirm('恢复最新默认餐单、作息时间和随餐补剂？已打卡记录会保留。')) {
+                    onChange(restoreLatestMealDefaults(daily, date, kind))
+                    onToast('已恢复最新默认餐单')
+                  }
+                }}
+              >
+                恢复最新默认餐单
+              </button>
               {slot === 'dinner' ? (
                 <button
                   className="btn"
@@ -512,7 +534,7 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
     const expandKey = `supp-${group}` as ExpandKey
     const open = expanded === expandKey
     return (
-      <div key={group} className={`check-card ${allOn ? 'checked' : ''}`}>
+      <div key={`supp-${group}`} className={`check-card ${allOn ? 'checked' : ''}`}>
         <div className="check-card-main">
           <button
             className={`habit-check ${allOn ? 'on' : ''}`}
@@ -592,7 +614,7 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
                 >
                   <option value="breakfast">早餐随餐</option>
                   <option value="lunch">午餐随餐</option>
-                  <option value="evening">训练后/晚间</option>
+                  <option value="evening">晚餐随餐</option>
                 </select>
                 <button
                   className="btn btn-primary"
@@ -687,6 +709,15 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
   const waterDone = waterMl >= waterTarget
   const bowelDone = (bowel?.entries.length ?? 0) > 0
   const latestBowel = bowel?.entries.at(-1)
+  const lemonAmDone = Boolean(schedule?.lemonWaterAm)
+  const lemonPmDone = Boolean(schedule?.lemonWaterPm)
+  const sleepDone = Boolean(schedule?.sleepPrep)
+  const persistSchedule = (key: 'lemonWaterAm' | 'lemonWaterPm' | 'sleepPrep') => {
+    onChange({
+      ...daily,
+      scheduleLogs: upsertScheduleLog(daily.scheduleLogs, toggleScheduleStamp(schedule, date, key, nowHm())),
+    })
+  }
 
   return (
     <div className="px-4 pt-4">
@@ -800,6 +831,8 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
         </div>
       </section>
 
+      <HeartRateDashboard baseline={hrBaseline} />
+
       <section className="card mb-3 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
@@ -815,6 +848,16 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
           >
             备选
           </button>
+        </div>
+        <div className="schedule-strip mb-3">
+          <span>{daily.nutrition.mealTimes.breakfast} 早餐</span>
+          <span>{daily.nutrition.mealTimes.lemonWaterAm} 柠檬水</span>
+          <span>{daily.nutrition.mealTimes.lunch} 午餐</span>
+          <span>{daily.nutrition.mealTimes.lemonWaterPm} 柠檬水</span>
+          {kind === 'training' ? <span>{daily.nutrition.mealTimes.workout} 力量训练 60–75分钟</span> : null}
+          <span>{daily.nutrition.mealTimes.dinner} 晚餐</span>
+          <span>{daily.nutrition.mealTimes.dinnerFinishBy} 后禁食，只喝白开水</span>
+          <span>{daily.nutrition.mealTimes.sleepPrep} 准备睡觉</span>
         </div>
         <div className="space-y-2">
           {renderMealRow('breakfast', '早餐')}
@@ -848,6 +891,7 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
                 <span className="muted mt-0.5 block text-xs">
                   {waterMl} / {waterTarget} ml
                   {water?.checkedAt ? ` · ${water.checkedAt} 已达标` : ''}
+                  {` · ${daily.nutrition.mealTimes.lemonWaterAm}/${daily.nutrition.mealTimes.lemonWaterPm} 柠檬水`}
                 </span>
               </button>
             </div>
@@ -860,6 +904,20 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
               </button>
               <button className="btn" onClick={() => persistWater(markWaterTarget(date, waterTarget, nowHm()))}>
                 达标
+              </button>
+            </div>
+            <div className="water-actions two">
+              <button
+                className={`btn ${lemonAmDone ? 'btn-primary' : ''}`}
+                onClick={() => persistSchedule('lemonWaterAm')}
+              >
+                {lemonAmDone ? `${schedule?.lemonWaterAm} 已喝` : `${daily.nutrition.mealTimes.lemonWaterAm} 柠檬水`}
+              </button>
+              <button
+                className={`btn ${lemonPmDone ? 'btn-primary' : ''}`}
+                onClick={() => persistSchedule('lemonWaterPm')}
+              >
+                {lemonPmDone ? `${schedule?.lemonWaterPm} 已喝` : `${daily.nutrition.mealTimes.lemonWaterPm} 柠檬水`}
               </button>
             </div>
           </div>
@@ -931,9 +989,32 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
           {renderSupplementGroup('breakfast')}
           {renderSupplementGroup('lunch')}
           {renderSupplementGroup('evening')}
+
+          <div className={`check-card ${sleepDone ? 'checked' : ''}`}>
+            <div className="check-card-main">
+              <button
+                className={`habit-check ${sleepDone ? 'on' : ''}`}
+                aria-label="准备睡觉打卡"
+                onClick={() => persistSchedule('sleepPrep')}
+              >
+                {sleepDone ? '✓' : ''}
+              </button>
+              <button className="check-card-body" onClick={() => setExpanded(expanded === 'sleep' ? null : 'sleep')}>
+                <span className="block font-bold">准备睡觉</span>
+                <span className="muted mt-0.5 block text-xs">
+                  {sleepDone ? `${schedule?.sleepPrep} 已打卡` : `${daily.nutrition.mealTimes.sleepPrep} 开始准备入睡`}
+                </span>
+              </button>
+            </div>
+            {expanded === 'sleep' ? (
+              <div className="check-card-detail">
+                <p className="muted text-xs">到点后点左侧勾选，会记下今天的入睡准备时间。</p>
+              </div>
+            ) : null}
+          </div>
         </div>
         <button className="btn mt-3 w-full" onClick={() => downloadMealReminderIcs(daily.nutrition.mealTimes)}>
-          导出吃饭提醒到日历
+          导出作息提醒到日历
         </button>
       </section>
 
@@ -1118,6 +1199,11 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
             onChange({ ...daily, nutrition })
             setSettingsOpen(false)
             onToast('身体参数已保存')
+          }}
+          onRestoreMealDefaults={() => {
+            onChange(restoreLatestMealDefaults(daily, date, kind))
+            setSettingsOpen(false)
+            onToast('已恢复最新默认餐单')
           }}
           onClose={() => setSettingsOpen(false)}
           onToast={onToast}

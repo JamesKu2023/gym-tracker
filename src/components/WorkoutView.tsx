@@ -50,7 +50,9 @@ import {
 } from '../lib/volume'
 import { Badge } from './Badge'
 import { CompareRows } from './CompareRows'
+import { HeartRateDashboard } from './HeartRateDashboard'
 import { SessionRestBar } from './SessionRestBar'
+import type { HrBaseline } from '../lib/heartRate'
 
 interface WorkoutViewProps {
   workout: Workout
@@ -70,6 +72,7 @@ interface WorkoutViewProps {
   onEnsureSessionClock: () => void
   editing?: boolean
   autoCloseHint?: string
+  hrBaseline: HrBaseline
 }
 
 function cloneWorkout(workout: Workout): Workout {
@@ -140,6 +143,7 @@ export function WorkoutView({
   onEnsureSessionClock,
   editing = false,
   autoCloseHint = '',
+  hrBaseline,
 }: WorkoutViewProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [wakeHeld, setWakeHeld] = useState(false)
@@ -360,6 +364,8 @@ export function WorkoutView({
           }}
         />
       </div>
+
+      <HeartRateDashboard baseline={hrBaseline} defaultOpen />
 
       <section className="card mb-3 p-4">
         <div className="grid grid-cols-2 gap-3">

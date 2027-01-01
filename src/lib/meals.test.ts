@@ -8,6 +8,11 @@ import {
   defaultMealDayLog,
   defaultMealPresets,
   dueMealReminders,
+  isV18DefaultMealPresets,
+  migrateMealPresets,
+  parseMealPresets,
+  parseMealTimes,
+  v18DefaultMealPresets,
   markWaterTarget,
   mealItemsForSlot,
   mealMacros,
@@ -19,20 +24,29 @@ describe('meal presets', () => {
   const catalog = defaultFoodPresets()
   const presets = defaultMealPresets(catalog)
 
-  it('keeps breakfast the same and changes lunch/dinner on rest days', () => {
-    expect(presets.breakfast.map((item) => item.name)).toEqual([
-      '燕麦(干)',
-      '脱脂奶',
-      '鸡蛋',
-      '扁桃仁',
-      '纯黑咖啡',
+  it('uses the 10:00 / 14:00 / 17:30 default meal templates', () => {
+    expect(presets.breakfast.map((item) => item.name)).toEqual(['燕麦(干)', '红薯(生重)', '全蛋', '脱脂奶', '巴旦木'])
+    expect(presets.breakfast.find((item) => item.presetId === 'food-oats')?.grams).toBe(40)
+    expect(presets.breakfast.find((item) => item.presetId === 'food-sweet-potato')?.grams).toBe(80)
+    expect(presets.breakfast.find((item) => item.presetId === 'food-skim-milk')?.grams).toBe(200)
+    expect(mealItemsForSlot(presets, 'lunch', 'training').map((item) => item.name)).toEqual([
+      '鸡胸肉(生重)',
+      '老豆腐',
+      '西兰花',
+      '橄榄油',
+      '红薯(生重)',
+      '南瓜籽',
     ])
-    expect(mealItemsForSlot(presets, 'lunch', 'training').some((item) => item.name === '馒头')).toBe(true)
-    expect(mealItemsForSlot(presets, 'lunch', 'rest').some((item) => item.name === '馒头')).toBe(false)
-    expect(mealItemsForSlot(presets, 'lunch', 'training').find((item) => item.presetId === 'food-sweet-potato')?.grams).toBe(350)
-    expect(mealItemsForSlot(presets, 'lunch', 'rest').find((item) => item.presetId === 'food-sweet-potato')?.grams).toBe(300)
-    expect(mealItemsForSlot(presets, 'dinner', 'training').some((item) => item.name === '馒头')).toBe(true)
-    expect(mealItemsForSlot(presets, 'dinner', 'rest').find((item) => item.presetId === 'food-firm-tofu')?.grams).toBe(150)
+    expect(mealItemsForSlot(presets, 'lunch', 'training').find((item) => item.presetId === 'food-chicken')?.grams).toBe(200)
+    expect(mealItemsForSlot(presets, 'lunch', 'training').find((item) => item.presetId === 'food-sweet-potato')?.grams).toBe(150)
+    expect(mealItemsForSlot(presets, 'lunch', 'rest').find((item) => item.presetId === 'food-sweet-potato')?.grams).toBe(100)
+    expect(mealItemsForSlot(presets, 'dinner', 'training').map((item) => item.name)).toEqual([
+      '土豆',
+      '绿叶菜',
+      '豆腐',
+      '橄榄油',
+      '鱼柳',
+    ])
     expect(defaultMealPresets(catalog).breakfast.map((item) => item.id)).toEqual(
       presets.breakfast.map((item) => item.id),
     )
@@ -98,12 +112,48 @@ describe('meal check-in sync and reminders', () => {
     ).toEqual([])
   })
 
-  it('exports recurring calendar reminders for the three meals', () => {
+  it('exports recurring calendar reminders for meals, lemon water, training, and sleep', () => {
     const ics = buildMealReminderIcs(defaultNutritionSettings().mealTimes, new Date('2027-01-01T08:00:00'))
     expect(ics).toContain('BEGIN:VCALENDAR')
     expect(ics).toContain('RRULE:FREQ=DAILY')
     expect(ics).toContain('早餐提醒')
+    expect(ics).toContain('第一杯柠檬水')
+    expect(ics).toContain('午餐提醒')
+    expect(ics).toContain('第二杯柠檬水')
+    expect(ics).toContain('力量训练提醒')
+    expect(ics).toContain('晚餐提醒')
+    expect(ics).toContain('准备睡觉')
     expect(ics).toContain('T100000')
+    expect(ics).toContain('T110000')
+    expect(ics).toContain('T140000')
+    expect(ics).toContain('T150000')
+    expect(ics).toContain('T153000')
+    expect(ics).toContain('T173000')
+    expect(ics).toContain('T223000')
+  })
+})
+
+describe('v18 meal default migration', () => {
+  it('migrates untouched v18 meal templates and times to the latest defaults', () => {
+    const catalog = defaultFoodPresets()
+    const v18 = v18DefaultMealPresets(catalog)
+    expect(isV18DefaultMealPresets(v18, catalog)).toBe(true)
+    const migrated = migrateMealPresets(v18, catalog)
+    expect(migrated.breakfast.find((item) => item.presetId === 'food-oats')?.grams).toBe(40)
+    expect(parseMealPresets(v18, catalog).lunchTraining.some((item) => item.name === '西兰花')).toBe(true)
+    expect(parseMealTimes({ breakfast: '10:00', lunch: '13:00', dinner: '17:00', dinnerFinishBy: '18:00' })).toEqual(
+      defaultNutritionSettings().mealTimes,
+    )
+  })
+
+  it('keeps customized meal templates instead of overwriting them', () => {
+    const catalog = defaultFoodPresets()
+    const custom = defaultMealPresets(catalog)
+    custom.breakfast = custom.breakfast.map((item, index) => (index === 0 ? { ...item, grams: 55 } : item))
+    expect(migrateMealPresets(custom, catalog).breakfast[0]?.grams).toBe(55)
+    expect(parseMealTimes({ breakfast: '09:30', lunch: '13:00', dinner: '17:00', dinnerFinishBy: '18:00' }).lunch).toBe(
+      '13:00',
+    )
   })
 })
 
@@ -154,6 +204,6 @@ describe('dynamic weight recalculation', () => {
       kind: 'training',
     })
     expect(progress.done).toBe(3)
-    expect(progress.total).toBe(8)
+    expect(progress.total).toBe(11)
   })
 })

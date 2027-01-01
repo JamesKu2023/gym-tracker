@@ -9,9 +9,12 @@ import {
   inferDayKind,
   mergeDailyImport,
   parseDailyState,
+  restoreLatestMealDefaults,
   waistHipRatio,
   weekConsistency,
 } from './daily'
+import { v18DefaultMealPresets } from './meals'
+import { defaultFoodPresets } from './nutrition'
 
 const WORKOUT: Workout = {
   id: 'w-sample',
@@ -169,5 +172,27 @@ describe('daily persistence compatibility', () => {
     expect(merged.dailyLogs[0]?.checkedIds).toEqual(['habit-water', 'habit-meal-1'])
     expect(merged.foodLogs.map((item) => item.date)).toEqual(['2026-12-20', '2026-12-21'])
     expect(merged.supplementLogs[0]?.checkedIds).toEqual(['supp-creatine'])
+  })
+
+  it('migrates stored v18 default meals and can restore the latest template', () => {
+    const catalog = defaultFoodPresets()
+    const migrated = parseDailyState(
+      {
+        foodPresets: catalog,
+        mealPresets: v18DefaultMealPresets(catalog),
+        nutrition: { mealTimes: { breakfast: '10:00', lunch: '13:00', dinner: '17:00', dinnerFinishBy: '18:00' } },
+      },
+      true,
+    )
+    expect(migrated.mealPresets.breakfast.find((item) => item.presetId === 'food-oats')?.grams).toBe(40)
+    expect(migrated.nutrition.mealTimes.lunch).toBe('14:00')
+    expect(migrated.nutrition.mealTimes.dinner).toBe('17:30')
+    const restored = restoreLatestMealDefaults(
+      { ...migrated, mealPresets: v18DefaultMealPresets(catalog) },
+      '2027-01-01',
+      'training',
+    )
+    expect(restored.mealPresets.dinnerTraining.some((item) => item.name === '鱼柳')).toBe(true)
+    expect(restored.supplementItems.some((item) => item.name === 'α-硫辛酸')).toBe(true)
   })
 })

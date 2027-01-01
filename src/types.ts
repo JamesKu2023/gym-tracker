@@ -184,6 +184,10 @@ export interface MealTimes {
   lunch: string
   dinner: string
   dinnerFinishBy: string
+  lemonWaterAm: string
+  lemonWaterPm: string
+  workout: string
+  sleepPrep: string
 }
 
 export interface NutritionSettings {
@@ -201,6 +205,8 @@ export interface NutritionSettings {
   mealTimes: MealTimes
   weightUpdatedAt: string | null
   settingsSaved: boolean
+  restingHr: number | null
+  maxHr: number | null
 }
 
 export interface MealPlanItem {
@@ -255,6 +261,13 @@ export interface BowelLog {
   entries: BowelEntry[]
 }
 
+export interface ScheduleLog {
+  date: string
+  lemonWaterAm: string | null
+  lemonWaterPm: string | null
+  sleepPrep: string | null
+}
+
 export interface EnergyOverride {
   date: string
   exerciseBurnKcal: number | null
@@ -306,6 +319,7 @@ export interface DailyState {
   mealDayLogs: MealDayLog[]
   waterLogs: WaterLog[]
   bowelLogs: BowelLog[]
+  scheduleLogs: ScheduleLog[]
 }
 
 export interface ExportPayload {
@@ -327,6 +341,7 @@ export interface ExportPayload {
   mealDayLogs?: MealDayLog[]
   waterLogs?: WaterLog[]
   bowelLogs?: BowelLog[]
+  scheduleLogs?: ScheduleLog[]
   templates?: PlanTemplates
   watchWorkouts?: WatchWorkoutSummary[]
 }
@@ -373,6 +388,7 @@ export interface AppData {
   mealDayLogs?: MealDayLog[]
   waterLogs?: WaterLog[]
   bowelLogs?: BowelLog[]
+  scheduleLogs?: ScheduleLog[]
   templates?: PlanTemplates
   watchWorkouts?: WatchWorkoutSummary[]
   draftUpdatedAt?: number | null

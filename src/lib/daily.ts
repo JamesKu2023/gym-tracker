@@ -13,6 +13,7 @@ import { mergeHealthLogs, parseHealthLogs } from './health'
 import { isIsoDate, lastSevenDays, shiftIsoDate, uid } from './ids'
 import {
   defaultNutritionState,
+  defaultSupplementItems,
   hasNutritionPayload,
   parseEnergyOverrides,
   parseFoodLogs,
@@ -23,11 +24,16 @@ import {
   parseSupplementLogs,
 } from './nutrition'
 import {
+  DEFAULT_MEAL_TIMES,
   defaultMealPresets,
+  migrateMealPresets,
+  migrateUncheckedMealDayLogs,
   parseBowelLogs,
   parseMealDayLogs,
   parseMealPresets,
+  parseScheduleLogs,
   parseWaterLogs,
+  refreshUncheckedMeals,
 } from './meals'
 
 export const HABIT_SCOPES: HabitScope[] = ['all', 'training', 'rest']
@@ -118,6 +124,23 @@ export function defaultGoals(): BodyGoals {
   return { targetWeightKg: null, targetWaistCm: null }
 }
 
+export function restoreLatestMealDefaults(daily: DailyState, date: string, kind: DayKind): DailyState {
+  const mealPresets = defaultMealPresets(daily.foodPresets)
+  const mealDayLogs = daily.mealDayLogs.map((log) =>
+    log.date === date ? refreshUncheckedMeals(log, mealPresets, kind) : log,
+  )
+  return {
+    ...daily,
+    mealPresets,
+    mealDayLogs,
+    supplementItems: defaultSupplementItems(),
+    nutrition: {
+      ...daily.nutrition,
+      mealTimes: { ...DEFAULT_MEAL_TIMES },
+    },
+  }
+}
+
 export function defaultDailyState(): DailyState {
   const nutrition = defaultNutritionState()
   return {
@@ -131,6 +154,7 @@ export function defaultDailyState(): DailyState {
     mealDayLogs: [],
     waterLogs: [],
     bowelLogs: [],
+    scheduleLogs: [],
   }
 }
 
@@ -260,11 +284,25 @@ export function parseDailyState(raw: unknown, seedMissingHabits = true): DailySt
     goals: parseGoals(item.goals),
     healthLogs: parseHealthLogs(item.healthLogs),
     ...nutrition,
-    mealPresets: parseMealPresets(item.mealPresets, nutrition.foodPresets),
-    mealDayLogs: parseMealDayLogs(item.mealDayLogs, parseMealPresets(item.mealPresets, nutrition.foodPresets)),
+    ...migrateDailyMeals(item, nutrition.foodPresets),
     waterLogs: parseWaterLogs(item.waterLogs),
     bowelLogs: parseBowelLogs(item.bowelLogs),
+    scheduleLogs: parseScheduleLogs(item.scheduleLogs),
   }
+}
+
+function migrateDailyMeals(
+  item: Record<string, unknown>,
+  foodPresets: DailyState['foodPresets'],
+): Pick<DailyState, 'mealPresets' | 'mealDayLogs'> {
+  const rawPresets = parseMealPresets(item.mealPresets, foodPresets, false)
+  const mealPresets = migrateMealPresets(rawPresets, foodPresets)
+  const mealDayLogs = migrateUncheckedMealDayLogs(
+    parseMealDayLogs(item.mealDayLogs, rawPresets),
+    rawPresets,
+    mealPresets,
+  )
+  return { mealPresets, mealDayLogs }
 }
 
 export function hasDailyPayload(raw: Record<string, unknown>): boolean {
@@ -278,6 +316,7 @@ export function hasDailyPayload(raw: Record<string, unknown>): boolean {
     raw.mealDayLogs !== undefined ||
     raw.waterLogs !== undefined ||
     raw.bowelLogs !== undefined ||
+    raw.scheduleLogs !== undefined ||
     hasNutritionPayload(raw)
   )
 }
@@ -327,6 +366,10 @@ export function mergeDailyImport(
   if (raw.bowelLogs !== undefined) {
     for (const log of incoming.bowelLogs) bowelMap.set(log.date, log)
   }
+  const scheduleMap = new Map(current.scheduleLogs.map((log) => [log.date, log]))
+  if (raw.scheduleLogs !== undefined) {
+    for (const log of incoming.scheduleLogs) scheduleMap.set(log.date, log)
+  }
 
   return {
     habits: raw.habits !== undefined ? incoming.habits : current.habits,
@@ -348,6 +391,7 @@ export function mergeDailyImport(
     mealDayLogs: [...mealDayMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
     waterLogs: [...waterMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
     bowelLogs: [...bowelMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    scheduleLogs: [...scheduleMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
   }
 }
 

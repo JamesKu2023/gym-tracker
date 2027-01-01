@@ -14,6 +14,7 @@ interface BodySettingsSheetProps {
   syncedWeightKg: number | null
   syncedLabel: string | null
   onSave: (next: NutritionSettings) => void
+  onRestoreMealDefaults?: () => void
   onClose: () => void
   onToast: (message: string) => void
 }
@@ -23,6 +24,7 @@ export function BodySettingsSheet({
   syncedWeightKg,
   syncedLabel,
   onSave,
+  onRestoreMealDefaults,
   onClose,
   onToast,
 }: BodySettingsSheetProps) {
@@ -38,6 +40,12 @@ export function BodySettingsSheet({
   const [lunch, setLunch] = useState(settings.mealTimes.lunch)
   const [dinner, setDinner] = useState(settings.mealTimes.dinner)
   const [dinnerFinishBy, setDinnerFinishBy] = useState(settings.mealTimes.dinnerFinishBy)
+  const [lemonWaterAm, setLemonWaterAm] = useState(settings.mealTimes.lemonWaterAm)
+  const [lemonWaterPm, setLemonWaterPm] = useState(settings.mealTimes.lemonWaterPm)
+  const [workoutTime, setWorkoutTime] = useState(settings.mealTimes.workout)
+  const [sleepPrep, setSleepPrep] = useState(settings.mealTimes.sleepPrep)
+  const [restingHr, setRestingHr] = useState(draftFromNumber(settings.restingHr))
+  const [maxHr, setMaxHr] = useState(draftFromNumber(settings.maxHr))
 
   const save = () => {
     const nextWeight = weightKg.trim() ? parsePositiveDraft(weightKg) : null
@@ -46,6 +54,8 @@ export function BodySettingsSheet({
     const nextBase = baseExpenditure.trim() ? parsePositiveDraft(baseExpenditure) : null
     const nextProtein = proteinGPerKg.trim() ? parsePositiveDraft(proteinGPerKg) : settings.proteinGPerKg
     const nextWater = parsePositiveDraft(waterTargetMl)
+    const nextRestingHr = restingHr.trim() ? parsePositiveDraft(restingHr) : null
+    const nextMaxHr = maxHr.trim() ? parsePositiveDraft(maxHr) : null
     if (weightKg.trim() && !nextWeight) {
       onToast('体重请填写有效数字')
       return
@@ -66,6 +76,14 @@ export function BodySettingsSheet({
       onToast('饮水目标请填写有效数字')
       return
     }
+    if (restingHr.trim() && !nextRestingHr) {
+      onToast('静息心率请填写有效数字')
+      return
+    }
+    if (maxHr.trim() && !nextMaxHr) {
+      onToast('最大心率请填写有效数字')
+      return
+    }
     onSave({
       ...settings,
       weightKg: nextWeight,
@@ -77,9 +95,20 @@ export function BodySettingsSheet({
       proteinGPerKg: nextProtein,
       proteinTargetGrams: null,
       waterTargetMl: Math.round(nextWater),
-      mealTimes: { breakfast, lunch, dinner, dinnerFinishBy },
+      mealTimes: {
+        breakfast,
+        lunch,
+        dinner,
+        dinnerFinishBy,
+        lemonWaterAm,
+        lemonWaterPm,
+        workout: workoutTime,
+        sleepPrep,
+      },
       weightUpdatedAt: nextWeight ? todayIsoDate() : settings.weightUpdatedAt,
       settingsSaved: true,
+      restingHr: nextRestingHr,
+      maxHr: nextMaxHr,
     })
   }
 
@@ -138,9 +167,19 @@ export function BodySettingsSheet({
             <NumericInput value={proteinGPerKg} onChange={setProteinGPerKg} />
           </label>
           <label className="grid gap-1">
-            <span className="muted text-xs">饮水目标 ml</span>
+            <span className="muted text-xs">饮水目标 ml（可调 2500–3000）</span>
             <NumericInput value={waterTargetMl} onChange={setWaterTargetMl} allowDecimal={false} />
           </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1">
+              <span className="muted text-xs">静息心率</span>
+              <NumericInput value={restingHr} onChange={setRestingHr} allowDecimal={false} placeholder="默认 54 或同步值" />
+            </label>
+            <label className="grid gap-1">
+              <span className="muted text-xs">最大心率</span>
+              <NumericInput value={maxHr} onChange={setMaxHr} allowDecimal={false} placeholder="默认 176 或按年龄" />
+            </label>
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="grid gap-1">
               <span className="muted text-xs">早餐时间</span>
@@ -158,7 +197,35 @@ export function BodySettingsSheet({
               <span className="muted text-xs">晚餐吃完</span>
               <input type="time" value={dinnerFinishBy} onChange={(event) => setDinnerFinishBy(event.target.value)} />
             </label>
+            <label className="grid gap-1">
+              <span className="muted text-xs">第一杯柠檬水</span>
+              <input type="time" value={lemonWaterAm} onChange={(event) => setLemonWaterAm(event.target.value)} />
+            </label>
+            <label className="grid gap-1">
+              <span className="muted text-xs">第二杯柠檬水</span>
+              <input type="time" value={lemonWaterPm} onChange={(event) => setLemonWaterPm(event.target.value)} />
+            </label>
+            <label className="grid gap-1">
+              <span className="muted text-xs">力量训练</span>
+              <input type="time" value={workoutTime} onChange={(event) => setWorkoutTime(event.target.value)} />
+            </label>
+            <label className="grid gap-1">
+              <span className="muted text-xs">准备睡觉</span>
+              <input type="time" value={sleepPrep} onChange={(event) => setSleepPrep(event.target.value)} />
+            </label>
           </div>
+          {onRestoreMealDefaults ? (
+            <button
+              className="btn"
+              onClick={() => {
+                if (window.confirm('恢复最新默认餐单、作息时间和随餐补剂？已打卡记录会保留。')) {
+                  onRestoreMealDefaults()
+                }
+              }}
+            >
+              恢复最新默认餐单
+            </button>
+          ) : null}
           <button className="btn btn-primary" onClick={save}>
             保存并收起
           </button>
