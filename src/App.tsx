@@ -36,6 +36,7 @@ import {
   smartMergeWorkouts,
   workoutsToCsv,
 } from './lib/importExport'
+import { resolveHrBaseline } from './lib/heartRate'
 import { ensureSessionClock, startSessionClock } from './lib/sessionClock'
 import { dailyFromAppData, loadAppData, saveAppData, templatesFromAppData } from './lib/storage'
 import { createWorkoutFromTemplate } from './lib/templates'
@@ -454,6 +455,7 @@ export default function App() {
             mealDayLogs: payload.mealDayLogs !== undefined ? incoming.mealDayLogs : current.mealDayLogs,
             waterLogs: payload.waterLogs !== undefined ? incoming.waterLogs : current.waterLogs,
             bowelLogs: payload.bowelLogs !== undefined ? incoming.bowelLogs : current.bowelLogs,
+            scheduleLogs: payload.scheduleLogs !== undefined ? incoming.scheduleLogs : current.scheduleLogs,
           }
         })
         if (payload.watchWorkouts) setWatchWorkouts(payload.watchWorkouts)
@@ -476,6 +478,7 @@ export default function App() {
 
   const activeWorkout = editing ?? draft
   const cardioActive = activeWorkout ? isCardioWorkout(activeWorkout) : false
+  const hrBaseline = resolveHrBaseline(daily.nutrition, daily.healthLogs, todayIsoDate())
 
   return (
     <div className={`app-shell ${activeWorkout ? 'app-shell-workout' : ''}`}>
@@ -502,6 +505,7 @@ export default function App() {
             if (!draft) return
             setSessionClock((current) => ensureSessionClock(current, draft.id))
           }}
+          hrBaseline={hrBaseline}
           onFinish={() => {
             if (editing) {
               if (persistFinished(editing, Date.now())) {
@@ -553,6 +557,7 @@ export default function App() {
             if (!draft) return
             setSessionClock((current) => ensureSessionClock(current, draft.id))
           }}
+          hrBaseline={hrBaseline}
           onFinish={() => {
             if (editing) {
               if (persistFinished(editing, Date.now())) {

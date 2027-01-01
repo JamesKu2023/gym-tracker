@@ -11,7 +11,9 @@ import {
 } from '../lib/cardio'
 import { formatPace, watchSummaryLine } from '../lib/workoutKind'
 import { CompareRows } from './CompareRows'
+import { HeartRateDashboard } from './HeartRateDashboard'
 import { SessionRestBar } from './SessionRestBar'
+import type { HrBaseline } from '../lib/heartRate'
 import { useEffect, useState } from 'react'
 
 interface CardioViewProps {
@@ -29,6 +31,7 @@ interface CardioViewProps {
   onRestAudioModeChange: (mode: RestAudioMode) => void
   onWakeLockEnabledChange: (enabled: boolean) => void
   onEnsureSessionClock: () => void
+  hrBaseline: HrBaseline
 }
 
 function useNow(intervalMs = 250): number {
@@ -62,6 +65,7 @@ export function CardioView({
   onRestAudioModeChange,
   onWakeLockEnabledChange,
   onEnsureSessionClock,
+  hrBaseline,
 }: CardioViewProps) {
   const now = useNow()
   const cardio = workout.cardio
@@ -148,6 +152,8 @@ export function CardioView({
       </div>
 
       {autoCloseHint ? <div className="complete-hint mb-3">{autoCloseHint}</div> : null}
+
+      <HeartRateDashboard baseline={hrBaseline} defaultOpen />
 
       <section className="card mb-3 p-4">
         <div className="mb-3 font-bold">有氧类型</div>

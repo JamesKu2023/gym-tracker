@@ -153,6 +153,7 @@ export function parseImportJson(text: string): ExportPayload {
     if (payload.mealDayLogs !== undefined) result.mealDayLogs = daily.mealDayLogs
     if (payload.waterLogs !== undefined) result.waterLogs = daily.waterLogs
     if (payload.bowelLogs !== undefined) result.bowelLogs = daily.bowelLogs
+    if (payload.scheduleLogs !== undefined) result.scheduleLogs = daily.scheduleLogs
   }
   if (payload.watchWorkouts !== undefined) {
     result.watchWorkouts = parseWatchWorkouts(payload.watchWorkouts)
@@ -299,6 +300,7 @@ export function buildExportPayload(
       date: log.date,
       entries: log.entries.map((entry) => ({ ...entry })),
     }))
+    payload.scheduleLogs = daily.scheduleLogs.map((item) => ({ ...item }))
   }
   if (watchWorkouts) {
     payload.watchWorkouts = watchWorkouts.map((item) => ({ ...item }))

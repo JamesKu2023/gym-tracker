@@ -227,9 +227,39 @@ describe('nutrition persistence defaults', () => {
   it('seeds generic food and supplement presets without personal data', () => {
     const seeded = parseNutritionState({}, true)
     expect(seeded.foodPresets.some((item) => item.name === '鸡胸肉(生重)')).toBe(true)
-    expect(seeded.supplementItems.some((item) => item.name === '一水肌酸')).toBe(true)
+    expect(seeded.supplementItems.some((item) => item.name === '肌酸')).toBe(true)
     expect(seeded.supplementItems.every((item) => item.category === 'supplement')).toBe(true)
     expect(seeded.nutrition.weightKg).toBeNull()
     expect(JSON.stringify(seeded)).not.toMatch(/处方|诊断/)
+  })
+
+  it('includes accurate catalog data for the default meal foods', () => {
+    const foods = parseNutritionState({}, true).foodPresets
+    for (const name of ['西兰花', '南瓜籽', '土豆', '绿叶菜', '鱼柳', '巴旦木', '红薯(生重)', '燕麦(干)', '脱脂奶', '全蛋', '鸡胸肉(生重)', '老豆腐', '橄榄油']) {
+      const item = foods.find((food) => food.name === name)
+      expect(item, name).toBeTruthy()
+      expect(item!.kcalPer100g).toBeGreaterThan(0)
+    }
+  })
+
+  it('migrates untouched v18 supplement defaults and keeps custom lists', () => {
+    const migrated = parseNutritionState({
+      supplementItems: [
+        { id: 'supp-fish-oil', name: '鱼油', category: 'supplement', dose: '1粒', slot: 'morning', mealGroup: 'breakfast' },
+        { id: 'supp-coq10', name: '辅酶Q10', category: 'supplement', dose: '150mg', slot: 'morning', mealGroup: 'breakfast' },
+        { id: 'supp-b-complex', name: '复合维生素B', category: 'supplement', dose: '1粒', slot: 'morning', mealGroup: 'breakfast' },
+        { id: 'supp-vit-c', name: '维生素C', category: 'supplement', dose: '0.1g', slot: 'morning', mealGroup: 'breakfast' },
+        { id: 'supp-curcumin', name: '姜黄素+黑胡椒', category: 'supplement', dose: '2粒', slot: 'preworkout', mealGroup: 'lunch' },
+        { id: 'supp-creatine', name: '一水肌酸', category: 'supplement', dose: '3g', slot: 'postworkout', mealGroup: 'evening', trainingOnly: true },
+        { id: 'supp-cal-mag-d3', name: '钙镁D3', category: 'supplement', dose: '2粒', slot: 'evening', mealGroup: 'evening' },
+      ],
+    })
+    expect(migrated.supplementItems.some((item) => item.name === 'α-硫辛酸')).toBe(true)
+    expect(migrated.supplementItems.find((item) => item.id === 'supp-creatine')?.mealGroup).toBe('lunch')
+    const custom = parseNutritionState({
+      supplementItems: [{ id: 'supp-custom', name: '自选补剂', category: 'supplement', dose: '', slot: 'any' }],
+    })
+    expect(custom.supplementItems).toHaveLength(1)
+    expect(custom.supplementItems[0]?.name).toBe('自选补剂')
   })
 })

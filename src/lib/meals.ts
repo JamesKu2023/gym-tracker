@@ -13,6 +13,7 @@ import type {
   MealPresets,
   MealSlot,
   MealTimes,
+  ScheduleLog,
   SupplementItem,
   SupplementMealGroup,
   WaterLog,
@@ -21,6 +22,17 @@ import { isIsoDate, uid } from './ids'
 import { createFoodEntry, findFoodLog, sumMacros, upsertFoodLog, type MacroTotals } from './nutrition'
 
 export const DEFAULT_MEAL_TIMES: MealTimes = {
+  breakfast: '10:00',
+  lunch: '14:00',
+  dinner: '17:30',
+  dinnerFinishBy: '18:00',
+  lemonWaterAm: '11:00',
+  lemonWaterPm: '15:00',
+  workout: '15:30',
+  sleepPrep: '22:30',
+}
+
+export const V18_MEAL_TIMES = {
   breakfast: '10:00',
   lunch: '13:00',
   dinner: '17:00',
@@ -37,7 +49,7 @@ export const MEAL_SLOT_LABELS: Record<Exclude<MealSlot, 'snack'>, string> = {
 export const SUPPLEMENT_GROUP_LABELS: Record<SupplementMealGroup, string> = {
   breakfast: '早餐随餐补剂',
   lunch: '午餐随餐补剂',
-  evening: '训练后/晚间补剂与用药',
+  evening: '晚餐随餐补剂',
 }
 
 const BOWEL_NOTES: BowelNote[] = ['正常', '偏硬', '偏稀', '']
@@ -109,7 +121,7 @@ function stableMealItems(slot: string, items: MealPlanItem[]): MealPlanItem[] {
   }))
 }
 
-export function defaultMealPresets(presets: FoodPreset[]): MealPresets {
+export function v18DefaultMealPresets(presets: FoodPreset[]): MealPresets {
   return {
     breakfast: stableMealItems('breakfast', [
       catalogItem(presets, 'food-oats', 50),
@@ -151,6 +163,72 @@ export function defaultMealPresets(presets: FoodPreset[]): MealPresets {
       catalogItem(presets, 'food-almond', 10),
     ]),
   }
+}
+
+export function defaultMealPresets(presets: FoodPreset[]): MealPresets {
+  return {
+    breakfast: stableMealItems('breakfast', [
+      catalogItem(presets, 'food-oats', 40),
+      catalogItem(presets, 'food-sweet-potato', 80),
+      catalogItem(presets, 'food-whole-egg', 100),
+      catalogItem(presets, 'food-skim-milk', 200),
+      catalogItem(presets, 'food-badam', 10),
+    ]),
+    lunchTraining: stableMealItems('lunch-train', [
+      catalogItem(presets, 'food-chicken', 200),
+      catalogItem(presets, 'food-firm-tofu', 100),
+      catalogItem(presets, 'food-broccoli', 300),
+      catalogItem(presets, 'food-olive-oil', 10),
+      catalogItem(presets, 'food-sweet-potato', 150),
+      catalogItem(presets, 'food-pumpkin-seed', 10),
+    ]),
+    lunchRest: stableMealItems('lunch-rest', [
+      catalogItem(presets, 'food-chicken', 200),
+      catalogItem(presets, 'food-firm-tofu', 100),
+      catalogItem(presets, 'food-broccoli', 300),
+      catalogItem(presets, 'food-olive-oil', 10),
+      catalogItem(presets, 'food-sweet-potato', 100),
+      catalogItem(presets, 'food-pumpkin-seed', 10),
+    ]),
+    dinnerTraining: stableMealItems('dinner-train', [
+      catalogItem(presets, 'food-potato', 100),
+      catalogItem(presets, 'food-greens', 300),
+      catalogItem(presets, 'food-tofu', 200),
+      catalogItem(presets, 'food-olive-oil', 10),
+      catalogItem(presets, 'food-fish-fillet', 200),
+    ]),
+    dinnerRest: stableMealItems('dinner-rest', [
+      catalogItem(presets, 'food-potato', 100),
+      catalogItem(presets, 'food-greens', 300),
+      catalogItem(presets, 'food-tofu', 200),
+      catalogItem(presets, 'food-olive-oil', 10),
+      catalogItem(presets, 'food-fish-fillet', 200),
+    ]),
+  }
+}
+
+function mealItemsFingerprint(items: MealPlanItem[]): string {
+  return items
+    .map((item) => `${item.presetId ?? ''}|${item.name}|${item.grams}|${item.optional ? 1 : 0}`)
+    .join(';')
+}
+
+export function mealPresetsFingerprint(presets: MealPresets): string {
+  return [
+    mealItemsFingerprint(presets.breakfast),
+    mealItemsFingerprint(presets.lunchTraining),
+    mealItemsFingerprint(presets.lunchRest),
+    mealItemsFingerprint(presets.dinnerTraining),
+    mealItemsFingerprint(presets.dinnerRest),
+  ].join('||')
+}
+
+export function isV18DefaultMealPresets(presets: MealPresets, foodPresets: FoodPreset[]): boolean {
+  return mealPresetsFingerprint(presets) === mealPresetsFingerprint(v18DefaultMealPresets(foodPresets))
+}
+
+export function migrateMealPresets(presets: MealPresets, foodPresets: FoodPreset[]): MealPresets {
+  return isV18DefaultMealPresets(presets, foodPresets) ? defaultMealPresets(foodPresets) : presets
 }
 
 export function cloneMealItems(items: MealPlanItem[]): MealPlanItem[] {
@@ -215,7 +293,7 @@ function parseMealCheck(raw: unknown, fallback: MealPlanItem[]): MealCheckState 
   }
 }
 
-export function parseMealPresets(raw: unknown, foodPresets: FoodPreset[]): MealPresets {
+export function parseMealPresets(raw: unknown, foodPresets: FoodPreset[], migrate = true): MealPresets {
   const fallback = defaultMealPresets(foodPresets)
   if (!raw || typeof raw !== 'object') return fallback
   const item = raw as Record<string, unknown>
@@ -224,13 +302,14 @@ export function parseMealPresets(raw: unknown, foodPresets: FoodPreset[]): MealP
   const lunchRest = parseMealItems(item.lunchRest)
   const dinnerTraining = parseMealItems(item.dinnerTraining)
   const dinnerRest = parseMealItems(item.dinnerRest)
-  return {
+  const parsed = {
     breakfast: breakfast.length > 0 ? breakfast : fallback.breakfast,
     lunchTraining: lunchTraining.length > 0 ? lunchTraining : fallback.lunchTraining,
     lunchRest: lunchRest.length > 0 ? lunchRest : fallback.lunchRest,
     dinnerTraining: dinnerTraining.length > 0 ? dinnerTraining : fallback.dinnerTraining,
     dinnerRest: dinnerRest.length > 0 ? dinnerRest : fallback.dinnerRest,
   }
+  return migrate ? migrateMealPresets(parsed, foodPresets) : parsed
 }
 
 export function parseMealDayLog(raw: unknown, presets: MealPresets, kind: DayKind): MealDayLog | null {
@@ -321,16 +400,80 @@ export function parseBowelLogs(raw: unknown): BowelLog[] {
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
+export function isV18DefaultMealTimes(times: Pick<MealTimes, 'breakfast' | 'lunch' | 'dinner' | 'dinnerFinishBy'>): boolean {
+  return (
+    times.breakfast === V18_MEAL_TIMES.breakfast &&
+    times.lunch === V18_MEAL_TIMES.lunch &&
+    times.dinner === V18_MEAL_TIMES.dinner &&
+    times.dinnerFinishBy === V18_MEAL_TIMES.dinnerFinishBy
+  )
+}
+
 export function parseMealTimes(raw: unknown): MealTimes {
   const fallback = { ...DEFAULT_MEAL_TIMES }
   if (!raw || typeof raw !== 'object') return fallback
   const item = raw as Record<string, unknown>
-  return {
+  const parsed: MealTimes = {
     breakfast: isHmTime(asString(item.breakfast)) ? asString(item.breakfast) : fallback.breakfast,
     lunch: isHmTime(asString(item.lunch)) ? asString(item.lunch) : fallback.lunch,
     dinner: isHmTime(asString(item.dinner)) ? asString(item.dinner) : fallback.dinner,
     dinnerFinishBy: isHmTime(asString(item.dinnerFinishBy)) ? asString(item.dinnerFinishBy) : fallback.dinnerFinishBy,
+    lemonWaterAm: isHmTime(asString(item.lemonWaterAm)) ? asString(item.lemonWaterAm) : fallback.lemonWaterAm,
+    lemonWaterPm: isHmTime(asString(item.lemonWaterPm)) ? asString(item.lemonWaterPm) : fallback.lemonWaterPm,
+    workout: isHmTime(asString(item.workout)) ? asString(item.workout) : fallback.workout,
+    sleepPrep: isHmTime(asString(item.sleepPrep)) ? asString(item.sleepPrep) : fallback.sleepPrep,
   }
+  return isV18DefaultMealTimes(parsed) ? { ...fallback } : parsed
+}
+
+export function parseScheduleLog(raw: unknown): ScheduleLog | null {
+  if (!raw || typeof raw !== 'object') return null
+  const item = raw as Record<string, unknown>
+  const date = asString(item.date).trim()
+  if (!isIsoDate(date)) return null
+  const stamp = (value: unknown) => {
+    const time = asString(value).trim()
+    return isHmTime(time) ? time : null
+  }
+  return {
+    date,
+    lemonWaterAm: stamp(item.lemonWaterAm),
+    lemonWaterPm: stamp(item.lemonWaterPm),
+    sleepPrep: stamp(item.sleepPrep),
+  }
+}
+
+export function parseScheduleLogs(raw: unknown): ScheduleLog[] {
+  if (!Array.isArray(raw)) return []
+  const map = new Map<string, ScheduleLog>()
+  for (const item of raw) {
+    const log = parseScheduleLog(item)
+    if (log) map.set(log.date, log)
+  }
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function findScheduleLog(logs: ScheduleLog[], date: string): ScheduleLog | undefined {
+  return logs.find((log) => log.date === date)
+}
+
+export function upsertScheduleLog(logs: ScheduleLog[], next: ScheduleLog): ScheduleLog[] {
+  const others = logs.filter((log) => log.date !== next.date)
+  return [...others, next].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function emptyScheduleLog(date: string): ScheduleLog {
+  return { date, lemonWaterAm: null, lemonWaterPm: null, sleepPrep: null }
+}
+
+export function toggleScheduleStamp(
+  current: ScheduleLog | undefined,
+  date: string,
+  key: 'lemonWaterAm' | 'lemonWaterPm' | 'sleepPrep',
+  time: string,
+): ScheduleLog {
+  const base = current ?? emptyScheduleLog(date)
+  return { ...base, date, [key]: base[key] ? null : time }
 }
 
 export function findMealDayLog(logs: MealDayLog[], date: string): MealDayLog | undefined {
@@ -372,9 +515,45 @@ export function ensureMealDayLog(
 export function refreshUncheckedMeals(log: MealDayLog, presets: MealPresets, kind: DayKind): MealDayLog {
   return {
     ...log,
+    breakfast: log.breakfast.checkedAt ? log.breakfast : emptyMealCheck(presets.breakfast),
     lunch: log.lunch.checkedAt ? log.lunch : emptyMealCheck(mealItemsForSlot(presets, 'lunch', kind)),
     dinner: log.dinner.checkedAt ? log.dinner : emptyMealCheck(mealItemsForSlot(presets, 'dinner', kind)),
   }
+}
+
+export function migrateUncheckedMealDayLogs(
+  logs: MealDayLog[],
+  previousPresets: MealPresets,
+  nextPresets: MealPresets,
+): MealDayLog[] {
+  if (mealPresetsFingerprint(previousPresets) === mealPresetsFingerprint(nextPresets)) return logs
+  return logs.map((log) => ({
+    ...log,
+    breakfast:
+      log.breakfast.checkedAt || mealItemsFingerprint(log.breakfast.items) !== mealItemsFingerprint(previousPresets.breakfast)
+        ? log.breakfast
+        : emptyMealCheck(nextPresets.breakfast),
+    lunch:
+      log.lunch.checkedAt ||
+      (mealItemsFingerprint(log.lunch.items) !== mealItemsFingerprint(previousPresets.lunchTraining) &&
+        mealItemsFingerprint(log.lunch.items) !== mealItemsFingerprint(previousPresets.lunchRest))
+        ? log.lunch
+        : emptyMealCheck(
+            mealItemsFingerprint(log.lunch.items) === mealItemsFingerprint(previousPresets.lunchRest)
+              ? nextPresets.lunchRest
+              : nextPresets.lunchTraining,
+          ),
+    dinner:
+      log.dinner.checkedAt ||
+      (mealItemsFingerprint(log.dinner.items) !== mealItemsFingerprint(previousPresets.dinnerTraining) &&
+        mealItemsFingerprint(log.dinner.items) !== mealItemsFingerprint(previousPresets.dinnerRest))
+        ? log.dinner
+        : emptyMealCheck(
+            mealItemsFingerprint(log.dinner.items) === mealItemsFingerprint(previousPresets.dinnerRest)
+              ? nextPresets.dinnerRest
+              : nextPresets.dinnerTraining,
+          ),
+  }))
 }
 
 export function mealPlanItemToEntry(item: MealPlanItem, slot: MealSlot): FoodEntry {
@@ -489,8 +668,12 @@ export function buildMealReminderIcs(mealTimes: MealTimes, now = new Date()): st
   const stamp = icsStamp(now)
   const events = [
     { uid: 'breakfast', time: mealTimes.breakfast, title: '早餐提醒', desc: '到点吃早餐并在日常页打卡' },
+    { uid: 'lemon-am', time: mealTimes.lemonWaterAm, title: '第一杯柠檬水', desc: '喝第一杯柠檬水，并计入今日饮水' },
     { uid: 'lunch', time: mealTimes.lunch, title: '午餐提醒', desc: '到点吃午餐并在日常页打卡' },
+    { uid: 'lemon-pm', time: mealTimes.lemonWaterPm, title: '第二杯柠檬水', desc: '喝第二杯柠檬水，并计入今日饮水' },
+    { uid: 'workout', time: mealTimes.workout, title: '力量训练提醒', desc: '训练日进行力量训练，约 60–75 分钟' },
     { uid: 'dinner', time: mealTimes.dinner, title: '晚餐提醒', desc: `到点吃晚餐，建议 ${mealTimes.dinnerFinishBy} 前吃完` },
+    { uid: 'sleep', time: mealTimes.sleepPrep, title: '准备睡觉', desc: '开始准备睡觉，并在日常页打卡入睡准备时间' },
   ]
   const body = events
     .map(
@@ -545,6 +728,7 @@ export function checklistProgress(input: {
   supplements: SupplementItem[]
   checkedIds: string[]
   kind: DayKind
+  schedule?: ScheduleLog
 }): ChecklistProgress {
   const groups: SupplementMealGroup[] = ['breakfast', 'lunch', 'evening']
   const flags = [
@@ -553,6 +737,9 @@ export function checklistProgress(input: {
     Boolean(input.mealLog.dinner.checkedAt),
     (input.water?.ml ?? 0) >= input.waterTargetMl,
     (input.bowel?.entries.length ?? 0) > 0,
+    Boolean(input.schedule?.lemonWaterAm),
+    Boolean(input.schedule?.lemonWaterPm),
+    Boolean(input.schedule?.sleepPrep),
     ...groups.map((group) => {
       const items = supplementsInGroup(input.supplements, group, input.kind)
       return items.length === 0 || items.every((item) => input.checkedIds.includes(item.id))
@@ -570,6 +757,8 @@ export function hasChecklistActivity(daily: DailyState, date: string): boolean {
   }
   if ((findWaterLog(daily.waterLogs, date)?.ml ?? 0) > 0) return true
   if ((findBowelLog(daily.bowelLogs, date)?.entries.length ?? 0) > 0) return true
+  const schedule = findScheduleLog(daily.scheduleLogs, date)
+  if (schedule && (schedule.lemonWaterAm || schedule.lemonWaterPm || schedule.sleepPrep)) return true
   return false
 }
 

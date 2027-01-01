@@ -26,6 +26,17 @@ import { isCardioWorkout } from './workoutKind'
 
 const DEFAULT_MEAL_TIMES: MealTimes = {
   breakfast: '10:00',
+  lunch: '14:00',
+  dinner: '17:30',
+  dinnerFinishBy: '18:00',
+  lemonWaterAm: '11:00',
+  lemonWaterPm: '15:00',
+  workout: '15:30',
+  sleepPrep: '22:30',
+}
+
+const V18_MEAL_TIMES = {
+  breakfast: '10:00',
   lunch: '13:00',
   dinner: '17:00',
   dinnerFinishBy: '18:00',
@@ -205,10 +216,16 @@ export function defaultFoodPresets(): FoodPreset[] {
     preset('food-whey', '乳清蛋白粉', 30, 400, 80, 8, 6, 23),
     preset('food-yogurt', '无糖酸奶', 150, 59, 10, 3.6, 0.4, 24),
     preset('food-prunes', '西梅干', 30, 240, 2.2, 64, 0.4, 25),
-    preset('food-broccoli', '西兰花', 150, 34, 2.8, 6.6, 0.4, 26),
-    preset('food-greens', '绿叶菜', 150, 23, 2.9, 3.6, 0.4, 27),
+    preset('food-broccoli', '西兰花', 300, 34, 2.8, 6.6, 0.4, 26),
+    preset('food-greens', '绿叶菜', 300, 23, 2.9, 3.6, 0.4, 27),
     preset('food-milk', '牛奶', 250, 54, 3.3, 5, 3.2, 28),
     preset('food-nuts', '坚果', 20, 607, 20, 21, 54, 29),
+    preset('food-whole-egg', '全蛋', 100, 143, 12.6, 0.7, 9.5, 30),
+    preset('food-badam', '巴旦木', 10, 579, 21.2, 21.6, 49.9, 31),
+    preset('food-pumpkin-seed', '南瓜籽', 10, 559, 30.2, 10.7, 49.1, 32),
+    preset('food-potato', '土豆', 100, 77, 2.0, 17.5, 0.1, 33),
+    preset('food-fish-fillet', '鱼柳', 200, 96, 20.1, 0, 1.7, 34),
+    preset('food-tofu', '豆腐', 200, 76, 8.1, 1.9, 4.8, 35),
   ]
 }
 
@@ -234,16 +251,26 @@ function preset(
 }
 
 const V17_SUPPLEMENT_IDS = ['supp-whey', 'supp-creatine', 'supp-fish-oil', 'supp-d3', 'supp-magnesium', 'supp-zinc']
+const V18_SUPPLEMENT_IDS = [
+  'supp-fish-oil',
+  'supp-coq10',
+  'supp-b-complex',
+  'supp-vit-c',
+  'supp-curcumin',
+  'supp-creatine',
+  'supp-cal-mag-d3',
+]
 
 export function defaultSupplementItems(): SupplementItem[] {
   return [
     supp('supp-fish-oil', '鱼油', 'supplement', '1粒', 'morning', 'breakfast', false, '', 0),
     supp('supp-coq10', '辅酶Q10', 'supplement', '150mg', 'morning', 'breakfast', false, '', 1),
-    supp('supp-b-complex', '复合维生素B', 'supplement', '1粒', 'morning', 'breakfast', false, '', 2),
-    supp('supp-vit-c', '维生素C', 'supplement', '0.1g', 'morning', 'breakfast', false, '', 3),
-    supp('supp-curcumin', '姜黄素+黑胡椒', 'supplement', '2粒', 'preworkout', 'lunch', false, '', 4),
-    supp('supp-creatine', '一水肌酸', 'supplement', '3g', 'postworkout', 'evening', true, '仅训练日', 5),
-    supp('supp-cal-mag-d3', '钙镁D3', 'supplement', '2粒', 'evening', 'evening', false, '', 6),
+    supp('supp-ala', 'α-硫辛酸', 'supplement', '1粒', 'morning', 'breakfast', false, '', 2),
+    supp('supp-curcumin', '姜黄素', 'supplement', '2粒', 'preworkout', 'lunch', false, '', 3),
+    supp('supp-creatine', '肌酸', 'supplement', '3g', 'preworkout', 'lunch', true, '仅训练日', 4),
+    supp('supp-b-complex', '维生素B', 'supplement', '1粒', 'preworkout', 'lunch', false, '', 5),
+    supp('supp-vit-c', '维生素C', 'supplement', '0.1g', 'preworkout', 'lunch', false, '', 6),
+    supp('supp-cal-mag-d3', '钙镁D3片', 'supplement', '2粒', 'evening', 'evening', false, '', 7),
   ]
 }
 
@@ -262,9 +289,10 @@ function supp(
 }
 
 export function isLegacyDefaultSupplements(items: SupplementItem[]): boolean {
-  if (items.length !== V17_SUPPLEMENT_IDS.length) return false
   const ids = new Set(items.map((item) => item.id))
-  return V17_SUPPLEMENT_IDS.every((id) => ids.has(id))
+  if (items.length === V17_SUPPLEMENT_IDS.length && V17_SUPPLEMENT_IDS.every((id) => ids.has(id))) return true
+  if (items.length === V18_SUPPLEMENT_IDS.length && V18_SUPPLEMENT_IDS.every((id) => ids.has(id))) return true
+  return false
 }
 
 export function defaultNutritionSettings(): NutritionSettings {
@@ -283,6 +311,8 @@ export function defaultNutritionSettings(): NutritionSettings {
     mealTimes: { ...DEFAULT_MEAL_TIMES },
     weightUpdatedAt: null,
     settingsSaved: false,
+    restingHr: null,
+    maxHr: null,
   }
 }
 
@@ -480,6 +510,8 @@ export function parseNutritionSettings(raw: unknown): NutritionSettings {
     mealTimes: parseMealTimesSafe(item.mealTimes),
     weightUpdatedAt: isIsoDate(asString(item.weightUpdatedAt)) ? asString(item.weightUpdatedAt) : null,
     settingsSaved: item.settingsSaved === true || Boolean(asPositive(item.heightCm) && asPositive(item.age) && asSex(item.sex)),
+    restingHr: asPositive(item.restingHr),
+    maxHr: asPositive(item.maxHr),
   }
 }
 
@@ -489,12 +521,25 @@ function parseMealTimesSafe(raw: unknown): MealTimes {
   const item = raw as Record<string, unknown>
   const hm = (value: unknown, next: string) =>
     typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : next
-  return {
+  const parsed: MealTimes = {
     breakfast: hm(item.breakfast, fallback.breakfast),
     lunch: hm(item.lunch, fallback.lunch),
     dinner: hm(item.dinner, fallback.dinner),
     dinnerFinishBy: hm(item.dinnerFinishBy, fallback.dinnerFinishBy),
+    lemonWaterAm: hm(item.lemonWaterAm, fallback.lemonWaterAm),
+    lemonWaterPm: hm(item.lemonWaterPm, fallback.lemonWaterPm),
+    workout: hm(item.workout, fallback.workout),
+    sleepPrep: hm(item.sleepPrep, fallback.sleepPrep),
   }
+  if (
+    parsed.breakfast === V18_MEAL_TIMES.breakfast &&
+    parsed.lunch === V18_MEAL_TIMES.lunch &&
+    parsed.dinner === V18_MEAL_TIMES.dinner &&
+    parsed.dinnerFinishBy === V18_MEAL_TIMES.dinnerFinishBy
+  ) {
+    return { ...fallback }
+  }
+  return parsed
 }
 
 export function parseEnergyOverride(raw: unknown): EnergyOverride | null {
