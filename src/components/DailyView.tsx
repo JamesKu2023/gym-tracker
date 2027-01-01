@@ -33,7 +33,10 @@ import {
 } from '../lib/daily'
 import { formatDisplayDate, shiftIsoDate, todayIsoDate, weekdayLabel } from '../lib/ids'
 import { BodyTrendChart } from './Chart'
+import { EnergyBalanceCard } from './EnergyBalanceCard'
+import { FoodLoggerCard } from './FoodLoggerCard'
 import { RecoveryCard } from './RecoveryCard'
+import { SupplementCheckCard } from './SupplementCheckCard'
 
 interface DailyViewProps {
   daily: DailyState
@@ -158,7 +161,7 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
   return (
     <div className="px-4 pt-4">
       <header className="mb-4">
-        <p className="muted text-sm">恢复建议 · 饮食打卡 · 每周体测 · 数据仅存本机</p>
+        <p className="muted text-sm">恢复建议 · 饮食热量 · 补剂打卡 · 每周体测 · 数据仅存本机</p>
         <h1 className="mt-1 text-3xl font-black tracking-tight">日常</h1>
       </header>
 
@@ -243,13 +246,37 @@ export function DailyView({ daily, workouts, onChange, onToast }: DailyViewProps
         </div>
       </section>
 
+      <EnergyBalanceCard
+        date={date}
+        daily={daily}
+        workouts={workouts}
+        dayKind={kind}
+        onChange={onChange}
+      />
+
+      <FoodLoggerCard
+        date={date}
+        presets={daily.foodPresets}
+        logs={daily.foodLogs}
+        onChange={({ presets, logs }) => onChange({ ...daily, foodPresets: presets, foodLogs: logs })}
+        onToast={onToast}
+      />
+
+      <SupplementCheckCard
+        date={date}
+        items={daily.supplementItems}
+        logs={daily.supplementLogs}
+        onChange={({ items, logs }) => onChange({ ...daily, supplementItems: items, supplementLogs: logs })}
+        onToast={onToast}
+      />
+
       <section className="card mb-3 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
-            <div className="font-bold">每日饮食与补剂轻打卡</div>
-            <div className="muted text-xs">按{DAY_KIND_LABELS[kind]}显示对应项目，点一下即可勾选</div>
+            <div className="font-bold">每日习惯轻打卡</div>
+            <div className="muted text-xs">按{DAY_KIND_LABELS[kind]}显示，点一下即可勾选。近 7 日完成度仍按此清单统计。</div>
           </div>
-          <button className="btn btn-ghost" onClick={() => setEditingHabits((open) => !open)}>
+          <button className="btn btn-ghost shrink-0 whitespace-nowrap" onClick={() => setEditingHabits((open) => !open)}>
             {editingHabits ? '完成' : '编辑'}
           </button>
         </div>

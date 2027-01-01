@@ -143,6 +143,12 @@ export function parseImportJson(text: string): ExportPayload {
     if (payload.measurements !== undefined) result.measurements = daily.measurements
     if (payload.goals !== undefined) result.goals = daily.goals
     if (payload.healthLogs !== undefined) result.healthLogs = daily.healthLogs
+    if (payload.foodPresets !== undefined) result.foodPresets = daily.foodPresets
+    if (payload.foodLogs !== undefined) result.foodLogs = daily.foodLogs
+    if (payload.supplementItems !== undefined) result.supplementItems = daily.supplementItems
+    if (payload.supplementLogs !== undefined) result.supplementLogs = daily.supplementLogs
+    if (payload.nutrition !== undefined) result.nutrition = daily.nutrition
+    if (payload.energyOverrides !== undefined) result.energyOverrides = daily.energyOverrides
   }
   if (payload.watchWorkouts !== undefined) {
     result.watchWorkouts = parseWatchWorkouts(payload.watchWorkouts)
@@ -255,6 +261,18 @@ export function buildExportPayload(
     payload.measurements = daily.measurements.map((item) => ({ ...item }))
     payload.goals = { ...daily.goals }
     payload.healthLogs = daily.healthLogs.map((item) => ({ ...item }))
+    payload.foodPresets = daily.foodPresets.map((item) => ({ ...item }))
+    payload.foodLogs = daily.foodLogs.map((log) => ({
+      date: log.date,
+      entries: log.entries.map((entry) => ({ ...entry })),
+    }))
+    payload.supplementItems = daily.supplementItems.map((item) => ({ ...item }))
+    payload.supplementLogs = daily.supplementLogs.map((log) => ({
+      date: log.date,
+      checkedIds: [...log.checkedIds],
+    }))
+    payload.nutrition = { ...daily.nutrition }
+    payload.energyOverrides = daily.energyOverrides.map((item) => ({ ...item }))
   }
   if (watchWorkouts) {
     payload.watchWorkouts = watchWorkouts.map((item) => ({ ...item }))

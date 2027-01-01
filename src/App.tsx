@@ -441,6 +441,15 @@ export default function App() {
             measurements: payload.measurements !== undefined ? incoming.measurements : current.measurements,
             goals: payload.goals !== undefined ? incoming.goals : current.goals,
             healthLogs: payload.healthLogs !== undefined ? incoming.healthLogs : current.healthLogs,
+            foodPresets: payload.foodPresets !== undefined ? incoming.foodPresets : current.foodPresets,
+            foodLogs: payload.foodLogs !== undefined ? incoming.foodLogs : current.foodLogs,
+            supplementItems:
+              payload.supplementItems !== undefined ? incoming.supplementItems : current.supplementItems,
+            supplementLogs:
+              payload.supplementLogs !== undefined ? incoming.supplementLogs : current.supplementLogs,
+            nutrition: payload.nutrition !== undefined ? incoming.nutrition : current.nutrition,
+            energyOverrides:
+              payload.energyOverrides !== undefined ? incoming.energyOverrides : current.energyOverrides,
           }
         })
         if (payload.watchWorkouts) setWatchWorkouts(payload.watchWorkouts)

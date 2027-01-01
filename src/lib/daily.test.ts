@@ -80,6 +80,9 @@ describe('daily persistence compatibility', () => {
     expect(daily.habits.length).toBeGreaterThan(0)
     expect(daily.measurements).toEqual([])
     expect(daily.goals.targetWeightKg).toBeNull()
+    expect(daily.foodPresets.length).toBeGreaterThan(0)
+    expect(daily.supplementItems.length).toBeGreaterThan(0)
+    expect(daily.dailyLogs).toEqual([])
   })
 
   it('leaves local daily data unchanged when importing workout-only JSON', () => {
@@ -88,6 +91,8 @@ describe('daily persistence compatibility', () => {
     const merged = mergeDailyImport(current, { version: 1, workouts: [] })
     expect(merged.dailyLogs).toEqual(current.dailyLogs)
     expect(merged.habits).toEqual(current.habits)
+    expect(merged.foodPresets).toEqual(current.foodPresets)
+    expect(merged.supplementLogs).toEqual(current.supplementLogs)
   })
 
   it('merges incoming daily logs and measurements by date or id', () => {
@@ -118,5 +123,51 @@ describe('daily persistence compatibility', () => {
     expect(merged.healthLogs.map((item) => item.date)).toEqual(['2026-12-21', '2026-12-22'])
     expect(merged.dailyLogs[0]?.checkedIds).toEqual(['habit-water'])
     expect('phoneCleanup' in merged).toBe(false)
+  })
+
+  it('keeps prior habit check-ins when merging food and supplement logs', () => {
+    const current = defaultDailyState()
+    current.dailyLogs = [{ date: '2026-12-20', kind: 'rest', checkedIds: ['habit-water'] }]
+    current.foodLogs = [
+      {
+        date: '2026-12-20',
+        entries: [
+          {
+            id: 'entry-1',
+            presetId: 'food-chicken',
+            name: '鸡胸肉',
+            grams: 150,
+            kcalPer100g: 165,
+            proteinPer100g: 31,
+            carbsPer100g: 0,
+            fatPer100g: 3.6,
+          },
+        ],
+      },
+    ]
+    const merged = mergeDailyImport(current, {
+      dailyLogs: [{ date: '2026-12-20', kind: 'rest', checkedIds: ['habit-water', 'habit-meal-1'] }],
+      foodLogs: [
+        {
+          date: '2026-12-21',
+          entries: [
+            {
+              id: 'entry-2',
+              presetId: 'food-rice',
+              name: '熟米饭',
+              grams: 150,
+              kcalPer100g: 116,
+              proteinPer100g: 2.6,
+              carbsPer100g: 25.9,
+              fatPer100g: 0.3,
+            },
+          ],
+        },
+      ],
+      supplementLogs: [{ date: '2026-12-21', checkedIds: ['supp-creatine'] }],
+    })
+    expect(merged.dailyLogs[0]?.checkedIds).toEqual(['habit-water', 'habit-meal-1'])
+    expect(merged.foodLogs.map((item) => item.date)).toEqual(['2026-12-20', '2026-12-21'])
+    expect(merged.supplementLogs[0]?.checkedIds).toEqual(['supp-creatine'])
   })
 })
