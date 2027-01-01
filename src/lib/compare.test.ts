@@ -5,6 +5,8 @@ import {
   exerciseKey,
   exerciseProgress,
   findPreviousExercise,
+  historicalBestMetric,
+  isPersonalRecord,
   percentDelta,
   progressBadge,
   sessionProgress,
@@ -303,5 +305,215 @@ describe('quantitative exercise comparison', () => {
     expect(compared.sets.direction).toBe('same')
     expect(compared.reps.direction).toBe('same')
     expect(compared.volume.delta).toBe(0)
+  })
+})
+
+function strengthExercise(
+  partial: Partial<Workout['exercises'][number]> & Pick<Workout['exercises'][number], 'id' | 'name'>,
+): Workout['exercises'][number] {
+  return {
+    equipment: '',
+    mode: 'barbell',
+    sets: [{ weightKg: 50, reps: 10, rir: 2, completed: true }],
+    ...partial,
+  }
+}
+
+describe('alias-aware exercise matching', () => {
+  it('treats equivalent library aliases as the same comparison key when equipment is empty', () => {
+    const pairs: Array<[string, string]> = [
+      ['杠铃深蹲', '杠铃颈后深蹲'],
+      ['杠铃深蹲', '深蹲'],
+      ['倒蹬腿举', '腿举'],
+      ['倒蹬腿举', '45°腿举'],
+      ['坐姿腿弯举', '腿弯举'],
+      ['杠铃划船', '杠铃俯身划船'],
+      ['杠铃卧推', '平板杠铃卧推'],
+      ['自重引体向上', '引体向上'],
+      ['负重引体向上', '中立握负重引体向上'],
+      ['龙门架夹胸', '绳索夹胸'],
+      ['坐姿哑铃推肩', '哑铃推举'],
+    ]
+    for (const [left, right] of pairs) {
+      expect(exerciseKey(left, '')).toBe(exerciseKey(right, ''))
+    }
+  })
+
+  it('keeps non-empty equipment tags distinct even when names are aliases', () => {
+    expect(exerciseKey('坐姿划船', '新器械')).not.toBe(exerciseKey('坐姿划船', '旧器械'))
+    expect(exerciseKey('杠铃深蹲', '新器械')).not.toBe(exerciseKey('杠铃颈后深蹲', ''))
+    expect(exerciseKey('杠铃深蹲', 'A架')).not.toBe(exerciseKey('杠铃颈后深蹲', 'B架'))
+    expect(exerciseKey('杠铃深蹲', '新器械')).toBe(exerciseKey('杠铃颈后深蹲', '新器械'))
+  })
+
+  it('does not merge distinct movement variants', () => {
+    expect(exerciseKey('泽奇深蹲', '')).not.toBe(exerciseKey('杠铃深蹲', ''))
+    expect(exerciseKey('泽奇深蹲', '')).not.toBe(exerciseKey('杠铃颈后深蹲', ''))
+    expect(exerciseKey('上斜杠铃卧推', '')).not.toBe(exerciseKey('平板杠铃卧推', ''))
+    expect(exerciseKey('俯卧腿弯举', '')).not.toBe(exerciseKey('坐姿腿弯举', ''))
+    expect(exerciseKey('前蹲', '')).not.toBe(exerciseKey('杠铃深蹲', ''))
+    expect(exerciseKey('哈克深蹲', '')).not.toBe(exerciseKey('杠铃深蹲', ''))
+  })
+
+  it('finds the previous session recorded under an equivalent alias', () => {
+    const history: Workout[] = [
+      workout({
+        id: 'w-alias',
+        date: '2026-12-11',
+        muscleGroup: '腿',
+        exercises: [
+          strengthExercise({
+            id: 'ex-alias',
+            name: '杠铃颈后深蹲',
+            sets: [{ weightKg: 80, reps: 8, rir: 2, completed: true }],
+          }),
+        ],
+      }),
+    ]
+    const current = workout({
+      id: 'w-now',
+      date: '2026-12-18',
+      muscleGroup: '腿',
+      exercises: [
+        strengthExercise({
+          id: 'ex-now',
+          name: '杠铃深蹲',
+          sets: [{ weightKg: 82.5, reps: 8, rir: 2, completed: true }],
+        }),
+      ],
+    })
+
+    const previous = findPreviousExercise(history, current, '杠铃深蹲', '')
+    expect(previous?.exercise.name).toBe('杠铃颈后深蹲')
+    expect(previous?.exercise.sets[0]?.weightKg).toBe(80)
+    expect(compareExerciseToPrevious(history, current, current.exercises[0]!).previousDate).toBe('2026-12-11')
+    expect(exerciseProgress(history, current, current.exercises[0]!).label).toBe('PR')
+    expect(historicalBestMetric(history, current, '杠铃深蹲', '')?.value).toBe(640)
+    expect(isPersonalRecord(history, current, current.exercises[0]!)).toBe(true)
+    expect(current.exercises[0]?.name).toBe('杠铃深蹲')
+    expect(history[0]?.exercises[0]?.name).toBe('杠铃颈后深蹲')
+  })
+
+  it('does not treat a first alias recording as 首次记录 when a synonym already exists', () => {
+    const history: Workout[] = [
+      workout({
+        id: 'w-prev',
+        date: '2026-12-11',
+        muscleGroup: '胸',
+        exercises: [
+          strengthExercise({
+            id: 'ex-prev',
+            name: '平板杠铃卧推',
+            sets: [{ weightKg: 50, reps: 10, rir: 2, completed: true }],
+          }),
+        ],
+      }),
+    ]
+    const current = workout({
+      id: 'w-now',
+      date: '2026-12-18',
+      muscleGroup: '胸',
+      exercises: [
+        strengthExercise({
+          id: 'ex-now',
+          name: '杠铃卧推',
+          sets: [{ weightKg: 50, reps: 10, rir: 2, completed: false }],
+        }),
+      ],
+    })
+    expect(exerciseProgress(history, current, current.exercises[0]!).label).toBe('待完成')
+  })
+
+  it('does not mix alias history across equipment tags', () => {
+    const history: Workout[] = [
+      workout({
+        id: 'w-old-eq',
+        date: '2026-12-10',
+        muscleGroup: '腿',
+        exercises: [
+          strengthExercise({
+            id: 'ex-old-eq',
+            name: '杠铃颈后深蹲',
+            equipment: '旧架',
+            sets: [{ weightKg: 70, reps: 8, rir: 2, completed: true }],
+          }),
+        ],
+      }),
+      workout({
+        id: 'w-new-eq',
+        date: '2026-12-14',
+        muscleGroup: '腿',
+        exercises: [
+          strengthExercise({
+            id: 'ex-new-eq',
+            name: '深蹲',
+            equipment: '新架',
+            sets: [{ weightKg: 90, reps: 8, rir: 2, completed: true }],
+          }),
+        ],
+      }),
+    ]
+    const current = workout({
+      id: 'w-today',
+      date: '2026-12-18',
+      muscleGroup: '腿',
+      exercises: [
+        strengthExercise({
+          id: 'ex-today',
+          name: '杠铃深蹲',
+          equipment: '新架',
+          sets: [{ weightKg: 92.5, reps: 8, rir: 2, completed: true }],
+        }),
+      ],
+    })
+
+    const previous = findPreviousExercise(history, current, '杠铃深蹲', '新架')
+    expect(previous?.workout.id).toBe('w-new-eq')
+    expect(previous?.exercise.sets[0]?.weightKg).toBe(90)
+    expect(historicalBestMetric(history, current, '杠铃深蹲', '新架')?.value).toBe(720)
+    expect(findPreviousExercise(history, current, '杠铃深蹲', '旧架')?.workout.id).toBe('w-old-eq')
+  })
+
+  it('does not match Zercher squats to back squats or incline bench to flat bench', () => {
+    const history: Workout[] = [
+      workout({
+        id: 'w-back-squat',
+        date: '2026-12-11',
+        muscleGroup: '腿',
+        exercises: [strengthExercise({ id: 'ex-back-squat', name: '杠铃颈后深蹲' })],
+      }),
+      workout({
+        id: 'w-flat-bench',
+        date: '2026-12-12',
+        muscleGroup: '胸',
+        exercises: [strengthExercise({ id: 'ex-flat', name: '平板杠铃卧推' })],
+      }),
+      workout({
+        id: 'w-seated-curl',
+        date: '2026-12-13',
+        muscleGroup: '腿',
+        exercises: [
+          strengthExercise({
+            id: 'ex-seated-curl',
+            name: '坐姿腿弯举',
+            mode: 'machine',
+          }),
+        ],
+      }),
+    ]
+    const current = workout({
+      id: 'w-now',
+      date: '2026-12-18',
+      exercises: [
+        strengthExercise({ id: 'ex-zercher', name: '泽奇深蹲' }),
+        strengthExercise({ id: 'ex-incline', name: '上斜杠铃卧推' }),
+        strengthExercise({ id: 'ex-lying-curl', name: '俯卧腿弯举', mode: 'machine' }),
+      ],
+    })
+
+    expect(findPreviousExercise(history, current, '泽奇深蹲', '')).toBeNull()
+    expect(findPreviousExercise(history, current, '上斜杠铃卧推', '')).toBeNull()
+    expect(findPreviousExercise(history, current, '俯卧腿弯举', '')).toBeNull()
+    expect(exerciseProgress(history, current, current.exercises[0]!).label).toBe('首次记录')
   })
 })

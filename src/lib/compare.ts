@@ -1,5 +1,6 @@
 import type { CardioMetrics, Exercise, ExerciseMetric, ProgressBadge, Workout } from '../types'
 import { findPreviousCardioWorkout } from './cardio'
+import { canonicalExerciseName } from './exercises'
 import { isCardioWorkout } from './workoutKind'
 import {
   exerciseCompletedReps,
@@ -11,7 +12,7 @@ import {
 } from './volume'
 
 export function exerciseKey(name: string, equipment: string): string {
-  return `${name.trim()}||${(equipment ?? '').trim()}`
+  return `${canonicalExerciseName(name)}||${(equipment ?? '').trim()}`
 }
 
 export function percentDelta(current: number, previous: number): number | null {
