@@ -140,7 +140,7 @@ describe('JSON import deduplication', () => {
           {
             id: 'entry-1',
             presetId: 'food-chicken',
-            name: '鸡胸肉',
+            name: '鸡胸肉(生重)',
             grams: 180,
             kcalPer100g: 165,
             proteinPer100g: 31,
@@ -150,15 +150,15 @@ describe('JSON import deduplication', () => {
         ],
       },
     ]
-    daily.supplementLogs = [{ date: '2026-12-22', checkedIds: ['supp-whey'] }]
+    daily.supplementLogs = [{ date: '2026-12-22', checkedIds: ['supp-fish-oil'] }]
     daily.nutrition = { ...daily.nutrition, goalMode: 'cut', targetDeltaKcal: 350, baseExpenditureOverride: 2100 }
     const payload = buildExportPayload(parseImportJson(SAMPLE).workouts, new Date('2026-12-22T08:00:00'), daily)
     const parsed = parseImportJson(JSON.stringify(payload))
     expect(parsed.foodLogs?.[0]?.entries[0]?.grams).toBe(180)
-    expect(parsed.supplementLogs?.[0]?.checkedIds).toEqual(['supp-whey'])
+    expect(parsed.supplementLogs?.[0]?.checkedIds).toEqual(['supp-fish-oil'])
     expect(parsed.nutrition?.goalMode).toBe('cut')
     expect(parsed.nutrition?.baseExpenditureOverride).toBe(2100)
-    expect(parsed.foodPresets?.some((item) => item.name === '鸡胸肉')).toBe(true)
+    expect(parsed.foodPresets?.some((item) => item.name === '鸡胸肉(生重)')).toBe(true)
   })
 
   it('smart-merges missing history by id or date+muscle group without overwriting', () => {

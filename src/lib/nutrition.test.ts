@@ -226,8 +226,8 @@ describe('cut / maintain / bulk guidance', () => {
 describe('nutrition persistence defaults', () => {
   it('seeds generic food and supplement presets without personal data', () => {
     const seeded = parseNutritionState({}, true)
-    expect(seeded.foodPresets.some((item) => item.name === '鸡胸肉')).toBe(true)
-    expect(seeded.supplementItems.some((item) => item.name === '肌酸')).toBe(true)
+    expect(seeded.foodPresets.some((item) => item.name === '鸡胸肉(生重)')).toBe(true)
+    expect(seeded.supplementItems.some((item) => item.name === '一水肌酸')).toBe(true)
     expect(seeded.supplementItems.every((item) => item.category === 'supplement')).toBe(true)
     expect(seeded.nutrition.weightKg).toBeNull()
     expect(JSON.stringify(seeded)).not.toMatch(/处方|诊断/)

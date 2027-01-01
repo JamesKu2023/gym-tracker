@@ -133,6 +133,8 @@ export interface FoodPreset {
   order: number
 }
 
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+
 export interface FoodEntry {
   id: string
   presetId: string | null
@@ -142,6 +144,7 @@ export interface FoodEntry {
   proteinPer100g: number
   carbsPer100g: number
   fatPer100g: number
+  mealSlot?: MealSlot | null
 }
 
 export interface FoodLog {
@@ -151,6 +154,7 @@ export interface FoodLog {
 
 export type SupplementCategory = 'supplement' | 'medication'
 export type SupplementSlot = 'morning' | 'preworkout' | 'postworkout' | 'evening' | 'bedtime' | 'any'
+export type SupplementMealGroup = 'breakfast' | 'lunch' | 'evening'
 
 export interface SupplementItem {
   id: string
@@ -161,16 +165,26 @@ export interface SupplementItem {
   note: string
   enabled: boolean
   order: number
+  trainingOnly?: boolean
+  mealGroup?: SupplementMealGroup
 }
 
 export interface SupplementLog {
   date: string
   checkedIds: string[]
+  checkedAt?: Record<string, string>
 }
 
 export type NutritionSex = 'male' | 'female'
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active'
 export type GoalMode = 'cut' | 'maintain' | 'bulk'
+
+export interface MealTimes {
+  breakfast: string
+  lunch: string
+  dinner: string
+  dinnerFinishBy: string
+}
 
 export interface NutritionSettings {
   weightKg: number | null
@@ -183,6 +197,62 @@ export interface NutritionSettings {
   targetDeltaKcal: number
   proteinGPerKg: number | null
   proteinTargetGrams: number | null
+  waterTargetMl: number
+  mealTimes: MealTimes
+  weightUpdatedAt: string | null
+  settingsSaved: boolean
+}
+
+export interface MealPlanItem {
+  id: string
+  presetId: string | null
+  name: string
+  grams: number
+  optional?: boolean
+  kcalPer100g: number
+  proteinPer100g: number
+  carbsPer100g: number
+  fatPer100g: number
+}
+
+export interface MealPresets {
+  breakfast: MealPlanItem[]
+  lunchTraining: MealPlanItem[]
+  lunchRest: MealPlanItem[]
+  dinnerTraining: MealPlanItem[]
+  dinnerRest: MealPlanItem[]
+}
+
+export interface MealCheckState {
+  checkedAt: string | null
+  items: MealPlanItem[]
+}
+
+export interface MealDayLog {
+  date: string
+  breakfast: MealCheckState
+  lunch: MealCheckState
+  dinner: MealCheckState
+  snacks: MealCheckState[]
+}
+
+export type BowelNote = '正常' | '偏硬' | '偏稀' | ''
+
+export interface WaterLog {
+  date: string
+  ml: number
+  checkedAt: string | null
+}
+
+export interface BowelEntry {
+  id: string
+  time: string
+  note: BowelNote
+}
+
+export interface BowelLog {
+  date: string
+  entries: BowelEntry[]
 }
 
 export interface EnergyOverride {
@@ -232,6 +302,10 @@ export interface DailyState {
   supplementLogs: SupplementLog[]
   nutrition: NutritionSettings
   energyOverrides: EnergyOverride[]
+  mealPresets: MealPresets
+  mealDayLogs: MealDayLog[]
+  waterLogs: WaterLog[]
+  bowelLogs: BowelLog[]
 }
 
 export interface ExportPayload {
@@ -249,6 +323,10 @@ export interface ExportPayload {
   supplementLogs?: SupplementLog[]
   nutrition?: NutritionSettings
   energyOverrides?: EnergyOverride[]
+  mealPresets?: MealPresets
+  mealDayLogs?: MealDayLog[]
+  waterLogs?: WaterLog[]
+  bowelLogs?: BowelLog[]
   templates?: PlanTemplates
   watchWorkouts?: WatchWorkoutSummary[]
 }
@@ -291,6 +369,10 @@ export interface AppData {
   supplementLogs?: SupplementLog[]
   nutrition?: NutritionSettings
   energyOverrides?: EnergyOverride[]
+  mealPresets?: MealPresets
+  mealDayLogs?: MealDayLog[]
+  waterLogs?: WaterLog[]
+  bowelLogs?: BowelLog[]
   templates?: PlanTemplates
   watchWorkouts?: WatchWorkoutSummary[]
   draftUpdatedAt?: number | null
